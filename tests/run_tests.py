@@ -54,6 +54,12 @@ window.__nd = {
   hy: () => ({ masks, lives, doubleLeft, hyperLeft, hyperCharged, doll, refunds: pickups.filter((p) => p.refund).map((p) => p.type), mode }),
   setHyper: (v) => { hyperLeft = v; },
   setModel: (m) => { shipModel = m; },
+  setLap: (n) => { planetIdx = n * 3; tripT = 0; boss = null; saga = null; rescue = null; hazards = []; hazardClock = 0.01; },
+  hz: () => hazards.map((h) => h.k),
+  ffHz: (n) => { const seen = new Set(); for (let i = 0; i < n; i++) { invincible = 999; obstacles = []; update(STEP); tick++; hazards.forEach((h) => seen.add(h.k)); if (mode !== 'playing') break; } return [...seen]; },
+  hzHit: (k) => { invincible = 0; lives = 0; hyperLeft = 0; obstacles = []; pebbles = []; visitors = []; orbs = []; swirlOrb = null; primaryGone = 99; flipLeft = 0; hazards = [{ k, x: playerX, y: playerY, vx: 0, vy: 0, t: 0 }]; tripT = 0; for (let i = 0; i < 3 && mode === 'playing'; i++) { update(STEP); tick++; } return mode; },
+  attend: () => ({ ...attend }), setAttend: (a) => { attend = { ...attend, ...a }; },
+  skinsOf: (k) => ({ ...skins[k] }),
   thirdRescue: () => { planetIdx = 2; boss = null; obstacles = []; rescue = { x: playerX, y: playerY - 20, k: 'f_cat', t: 1 }; for (let i = 0; i < 3; i++) { update(STEP); tick++; } return { saga: saga && saga.phase, planetIdx }; },
   fb: () => ({ kind: boss && boss.kind, hp: boss && boss.hp, saga: saga && saga.phase, planetIdx, lap: lap(), galaxy: galaxy().name, friends: FRIEND_KEYS.filter((k) => runFriends[k]).length, orbs: orbs.map((o) => o.k) }),
   ffFb: (n) => { for (let i = 0; i < n; i++) { invincible = 999; obstacles = []; update(STEP); tick++; } return window.__nd.fb(); },
@@ -146,6 +152,8 @@ async def page(browser, storage=None, **kw):
         await ctx.add_init_script('localStorage.clear();' + ''.join(
             f'localStorage.setItem({json.dumps(k)},{json.dumps(v)});' for k, v in storage.items()))
     pg = await ctx.new_page()
+    # 순위 서버는 테스트에서 가짜 응답(주간 보상 확인 등이 인터넷 없이도 조용히 끝나게)
+    await pg.route('https://rbtodhdjwumkmlnpdmcm.supabase.co/**', lambda r: r.fulfill(status=200, content_type='application/json', body='{"ok": true, "rank": null, "total": 0, "top": [], "me": null}'))
     errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
@@ -210,7 +218,7 @@ async def main():
         await pg.click('#start'); await pg.wait_for_timeout(1700)
         await pg.evaluate("__nd.collect('crown')")
         check('먹으면 이번 판 동안 장식이 달림', (await pg.evaluate('__nd.loadout()')).get('crown') is True)
-        await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*4,false)'); await pg.evaluate('__nd.ff(60*4,true)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*5,false)')
+        await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*8,true)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*5,false)')
         ng = await pg.text_content('#run-stats')
         check('게임오버: 장식이 날아갔다고 기록에 남김(접힌 곳)', '날아간 것' in ng and '장식' in ng, ng[-60:])
         await pg.click('#start'); await pg.wait_for_timeout(300)
@@ -331,7 +339,7 @@ async def main():
         check('모선 격추 보상: 별조각 30 + 구출 25 + 행성 5', rs >= 60, str(rs))
         check('모선 격추 전리품: 모선 코어', (await pg.evaluate('__nd.trophy()')).get('core') == 1)
         check('구한 친구는 이번 판에 동행', (await pg.evaluate('__nd.runFriends()')).get('f_bunny') is True)
-        await pg.evaluate('__nd.ffNoWeapon(1)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*4,false)'); await pg.evaluate('__nd.ff(60*4,true)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*5,false)')
+        await pg.evaluate('__nd.ffNoWeapon(1)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*8,true)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*5,false)')
         await pg.click('#start'); await pg.wait_for_timeout(200)
         check('게임오버 뒤 새 판: 친구·전리품 없이 다시 시작(기록은 유지)', await pg.evaluate('__nd.runFriends()') == {} and await pg.evaluate('__nd.runTrophy()') == {} and (await pg.evaluate('__nd.bs()'))['friends'].get('f_bunny') is True)
         check('모선전 에러 없음', not errs, '; '.join(errs[:3]))
@@ -385,7 +393,7 @@ async def main():
         check('친구의 기록 카드가 바로 열림', await pg.is_visible('#challenge') and (await pg.get_attribute('#challenge-card', 'src') or '').startswith('data:image/png'))
         await pg.click('#challenge-go'); await pg.wait_for_timeout(400)
         check('이 기록 깨기 → 친구 점수 목표 안내', '친구 기록' in (await pg.text_content('#notice') or ''), await pg.text_content('#notice'))
-        await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*4,false)'); await pg.evaluate('__nd.ff(60*4,true)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*5,false)')
+        await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*8,true)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*5,false)')
         check('결과: 친구와 승부 결과 한 줄', '친구' in await pg.text_content('#next-goal'), await pg.text_content('#next-goal'))
         await ctx.close()
         ctx = await b.new_context(viewport={'width': 390, 'height': 844}); pg = await ctx.new_page()
@@ -477,7 +485,7 @@ async def main():
         check('LV2 4발(쌍발+대각선) + 가운데 큰 알림', len(v2) == 4 and 'LV2' in sp, str(v2) + ' ' + sp)
         check('LV3 5발 + 왕별탄 2배 피해', sorted(v3) == [1, 1, 1, 1, 2], str(v3))
         check('LV3에서 더 먹으면 MAX 유지 · 10초 재충전', w['weaponLv'] == 3 and abs(w['weaponLeft'] - 10) < 0.2, str(w))
-        await pg.evaluate('__nd.setHyper(0)'); await pg.evaluate('__nd.ffNoWeapon(1)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*4,false)'); await pg.evaluate('__nd.ff(60*4,true)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*5,false)')
+        await pg.evaluate('__nd.setHyper(0)'); await pg.evaluate('__nd.ffNoWeapon(1)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*8,true)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*5,false)')
         await pg.click('#start'); await pg.wait_for_timeout(200)
         check('게임오버 후 새 판은 LV0부터', (await pg.evaluate('__nd.wp()'))['weaponLv'] == 0)
         await pg.context.close()
@@ -539,10 +547,10 @@ async def main():
         check('연습 끝 큰 알림', '진짜 비행' in (await pg.text_content('#splash') or ''), (await pg.text_content('#splash') or '') + ' | ' + (await pg.text_content('#notice') or ''))
         await pg.evaluate('__nd.ff(60*6,true)')
         check('본게임에서는 운석 줄이 내려옴', await pg.evaluate('__nd.s().elapsed') > 5)
-        await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*4,false)'); await pg.evaluate('__nd.ff(60*4,true)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*5,false)')
+        await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*8,true)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*5,false)')
         await pg.click('#start'); await pg.wait_for_timeout(200)
         check('두 번째 판부터는 연습 없이 시작', await pg.evaluate('__nd.tut()') is None)
-        await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*4,false)'); await pg.evaluate('__nd.ff(60*4,true)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*5,false)')
+        await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*8,true)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*5,false)')
         await pg.click('#over-more'); await pg.click('#tutorial-open'); await pg.wait_for_timeout(200)
         check('시작 화면 "연습 비행"으로 다시 보기', (await pg.evaluate('__nd.tut()') or {}).get('step') == 0)
         await pg.click('#coach-skip'); await pg.wait_for_timeout(100)
@@ -645,6 +653,8 @@ async def main():
         pg.on('pageerror', lambda e: errs.append(str(e)))
         async def sb(route):
             req = route.request; body = json.loads(req.post_data or '{}'); sent.append((req.url.rsplit('/', 1)[-1], body, req.headers.get('apikey', '')))
+            if req.url.endswith('weekly_reward'):
+                await route.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'rank': None, 'total': 0})); return
             if req.url.endswith('claim_nick'):
                 await route.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': False, 'error': 'taken'} if body.get('p_nick') == '중복이' else {'ok': True, 'nick': body.get('p_nick')})); return
             if req.url.endswith('set_profile'):
@@ -657,7 +667,7 @@ async def main():
         await pg.route('https://rbtodhdjwumkmlnpdmcm.supabase.co/**', sb)
         await pg.goto(URL); await pg.wait_for_timeout(300)
         await pg.click('#course-start'); await pg.wait_for_timeout(300)
-        await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*4,false)'); await pg.evaluate('__nd.ff(60*4,true)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*5,false)')
+        await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*8,true)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*5,false)')
         check('처음엔 닉네임 입력 칸', await pg.is_visible('#nick-box') and '닉네임' in await pg.text_content('#rank-line'))
         await pg.fill('#nick-input', '뽀짝왕'); await pg.click('#nick-save'); await pg.wait_for_timeout(300)
         rl = await pg.text_content('#rank-line')
@@ -665,7 +675,7 @@ async def main():
         check('닉네임 정하면 오늘 순위에 등록 → "오늘 3위 · 2위까지 120점"', '3위' in rl and '120점' in rl and sub and sub[-1][1]['p_nick'] == '뽀짝왕' and sub[-1][2].startswith('sb_publishable_'), rl)
         check('제출 값: 오늘 날짜 · 기기 ID · 점수 · 시간 · 코스 구분', sub and len(sub[-1][1]['p_device']) >= 8 and sub[-1][1]['p_secs'] >= 1 and len(sub[-1][1]['p_day']) == 10 and sub[-1][1]['p_kind'] == 'course', str(sub[-1][1] if sub else None))
         await pg.wait_for_timeout(700); await pg.click('#start'); await pg.wait_for_timeout(200)
-        await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*4,false)'); await pg.evaluate('__nd.ff(60*4,true)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*5,false)'); await pg.wait_for_timeout(300)
+        await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*8,true)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*5,false)'); await pg.wait_for_timeout(300)
         check('다음 판부터는 닉네임 안 묻고 바로 등록 · 같은 코스로 다시', not await pg.is_visible('#nick-box') and len([x for x in sent if x[0] == 'submit_daily']) == 2)
         await pg.click('#rank-line'); await pg.wait_for_timeout(300)
         rows = await pg.locator('#board-list li').count()
@@ -682,7 +692,7 @@ async def main():
         await pg.route('https://rbtodhdjwumkmlnpdmcm.supabase.co/**', sb)
         await pg.goto(URL); await pg.evaluate("localStorage.setItem('neon-drift-nick','뽀짝왕')"); await pg.reload(); await pg.wait_for_timeout(300)
         await pg.click('#start'); await pg.wait_for_timeout(200)
-        await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*4,false)'); await pg.evaluate('__nd.ff(60*4,true)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*5,false)'); await pg.wait_for_timeout(400)
+        await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*8,true)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*5,false)'); await pg.wait_for_timeout(400)
         sub = [x for x in sent if x[0] == 'submit_daily']
         check('일반 판도 자유 비행 순위에 바로 등록', sub and sub[-1][1]['p_kind'] == 'free' and '자유 비행' in await pg.text_content('#rank-line'), await pg.text_content('#rank-line'))
         import datetime as _dt
@@ -697,7 +707,7 @@ async def main():
         await pg.goto(URL); await pg.wait_for_timeout(300)
         await pg.evaluate("localStorage.setItem('neon-drift-nick','뽀짝왕')"); await pg.reload(); await pg.wait_for_timeout(300)
         await pg.click('#course-start'); await pg.wait_for_timeout(200)
-        await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*4,false)'); await pg.evaluate('__nd.ff(60*4,true)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*5,false)'); await pg.wait_for_timeout(600)
+        await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*8,true)'); await pg.evaluate('__nd.cap()'); await pg.evaluate('__nd.ff(60*5,false)'); await pg.wait_for_timeout(600)
         check('인터넷이 없으면 안내만 하고 게임은 그대로', '인터넷' in await pg.text_content('#rank-line'))
         await ctx.close()
         errs2 = []
@@ -765,7 +775,7 @@ async def main():
         st1 = await pg.evaluate('__nd.getStars()')
         check('우주선 구매(두 번 눌러) → ★300 · 바로 장착', st1 == 2700 and '장착 중' in await pg.text_content('#shop-hero-buy'), str(st1))
         await pg.click('#shop-tab-rank'); await pg.wait_for_timeout(100)
-        check('순위표 꾸미기 탭: 명패 5 · 글씨 · 엠블럼 · 칭호 · 세트', await pg.locator('#shop-plates li').count() == 5 and await pg.locator('#shop-texts .chip').count() >= 6 and await pg.locator('#shop-embs .chip').count() == 5 and await pg.locator('#shop-titles .chip').count() == 5 and await pg.is_visible('#shop-set'))
+        check('순위표 꾸미기 탭: 명패 5 · 글씨 · 엠블럼 · 칭호 · 세트', await pg.locator('#shop-plates li').count() == 5 and await pg.locator('#shop-texts .chip').count() >= 6 and await pg.locator('#shop-embs .chip').count() == 6 and await pg.locator('#shop-titles .chip').count() == 6 and await pg.is_visible('#shop-set'))
         await pg.click('#shop-set-buy'); await pg.click('#shop-set-buy'); await pg.wait_for_timeout(100)
         st2 = await pg.evaluate('__nd.getStars()')
         check('황금 세트 20% 할인(★2,050 → ★1,640)', st2 == 2700 - 1640, str(st2))
@@ -821,6 +831,72 @@ async def main():
         check('결과에 "2번째 은하"', '2번째 은하' in await pg.text_content('#result'), await pg.text_content('#result'))
         check('친구 보스 에러 없음', not errs, '; '.join(errs[:3]))
         await pg.context.close()
+
+        print('29. 은하마다 다른 장애물')
+        pg, errs = await page(b, {})
+        await pg.click('#start'); await pg.wait_for_timeout(200)
+        await pg.evaluate('__nd.setLap(0)'); seen0 = await pg.evaluate('__nd.ffHz(60*10)')
+        check('첫 은하(네온)에는 장애물 없음', seen0 == [], str(seen0))
+        want = {1: 'cloud', 2: 'choco', 3: 'peach', 4: 'aurora', 5: 'jelly'}
+        for L, k in want.items():
+            await pg.evaluate(f'__nd.setLap({L})'); seen = await pg.evaluate('__nd.ffHz(60*12)')
+            check(f'{L + 1}번째 은하 = {k}', k in seen, str(seen))
+        await pg.evaluate('__nd.setLap(2)'); sub = await pg.evaluate('__nd.ffHz(60*12)')
+        check('초코칩 예고 뒤 칩이 쏟아짐', 'chip' in sub, str(sub))
+        await pg.evaluate('__nd.setLap(3)'); sub = await pg.evaluate('__nd.ffHz(60*14)')
+        check('복숭아가 터지면 씨앗', 'seed' in sub, str(sub))
+        check('솜사탕 구름은 맞아도 안 죽음', await pg.evaluate("__nd.hzHit('cloud')") == 'playing')
+        check('포도 젤리에 맞으면 게임오버(토끼 귀 없을 때)', await pg.evaluate("__nd.hzHit('jelly')") in ('dying', 'over'))
+        check('장애물 에러 없음', not errs, '; '.join(errs[:3]))
+        await pg.context.close()
+
+        print('30. 출석 도장 · 겨울 이벤트 · 주간 보상')
+        pg, errs = await page(b, {})
+        await pg.click('#start'); await pg.wait_for_timeout(200)
+        st0 = await pg.evaluate('__nd.getStars()')
+        await pg.evaluate('__nd.kill()'); await pg.wait_for_timeout(200)
+        a = await pg.evaluate('__nd.attend()')
+        check('한 판 끝나면 출석 도장 1/7 · ★+10 (결과 띠에 보임)', a['n'] == 1 and '1/7' in await pg.text_content('#attend-line') and await pg.is_visible('#attend-line'), str(a))
+        await pg.wait_for_timeout(700); await pg.click('#start'); await pg.wait_for_timeout(100); await pg.evaluate('__nd.kill()')
+        check('같은 날 두 번째 판은 도장 없음', (await pg.evaluate('__nd.attend()'))['n'] == 1 and not await pg.is_visible('#attend-line'))
+        await pg.evaluate("__nd.setAttend({ last: '2000-01-01', n: 6 })")
+        await pg.wait_for_timeout(700); await pg.click('#start'); await pg.wait_for_timeout(100); await pg.evaluate('__nd.kill()')
+        a = await pg.evaluate('__nd.attend()'); tl = await pg.evaluate("__nd.skinsOf('title')")
+        check('7칸 채우면 한정 칭호 "개근 귀요미"', a['n'] == 7 and a['cards'] == 1 and tl.get('regular') is True and '개근' in await pg.text_content('#attend-line'), str(a))
+        await pg.click('#over-more'); await pg.click('#attend-card'); await pg.wait_for_timeout(150)
+        check('출석 도장판: 7칸 · 도장 7개', await pg.locator('#attend-grid li').count() == 7 and await pg.locator('#attend-grid li.on').count() == 7)
+        await pg.click('#attend-close')
+        await pg.click('#hangar-open'); await pg.wait_for_timeout(150)
+        check('겨울 기간이 아니면 겨울 한정 안 보임', await pg.locator('#shop-models canvas[data-model=snowman]').count() == 0)
+        await pg.click('#shop-tab-rank'); await pg.wait_for_timeout(80)
+        check('개근 칭호는 상점에서 사용 가능(구매 불가 보상)', await pg.locator('#shop-titles .chip').filter(has_text='개근').count() == 1)
+        await pg.click('#hangar-close')
+        await pg.context.close()
+        ctx = await b.new_context(viewport={'width': 390, 'height': 844}); pg = await ctx.new_page(); errs2 = []
+        pg.on('pageerror', lambda e: errs2.append(str(e)))
+        async def sb2(route):
+            req = route.request; body = json.loads(req.post_data or '{}')
+            if req.url.endswith('weekly_reward'):
+                await route.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'week': '2026-11-16', 'rank': 2, 'total': 12}))
+            else:
+                await route.fulfill(status=200, content_type='application/json', body=json.dumps({'day': body.get('p_day'), 'total': 2, 'me': None, 'top': [{'rank': 1, 'nick': '고수', 'score': 900, 'secs': 9, 'mine': False, 'deco': '', 'medal': 1}, {'rank': 2, 'nick': '친구', 'score': 500, 'secs': 9, 'mine': False, 'deco': 'p=snow', 'medal': None}]}))
+        await pg.route('https://rbtodhdjwumkmlnpdmcm.supabase.co/**', sb2)
+        await pg.goto(URL + '?winter=1'); await pg.wait_for_timeout(600)
+        check('주간 보상: 지난주 2위 · ★+70 · 은메달 안내', await pg.is_visible('#week-reward') and '2위' in await pg.text_content('#week-reward') and '은메달' in await pg.text_content('#week-reward'), await pg.text_content('#week-reward'))
+        check('주간 보상 ★ 지급', await pg.evaluate('__nd.getStars()') == 70)
+        await pg.reload(); await pg.wait_for_timeout(500)
+        check('같은 주엔 한 번만', not await pg.is_visible('#week-reward') and await pg.evaluate('__nd.getStars()') == 70)
+        check('겨울 이벤트 안내', await pg.is_visible('#winter-chip'))
+        await pg.click('#board-open'); await pg.wait_for_timeout(300)
+        check('지난주 1위 메달 · "지난주 1위" 표시', await pg.locator('#board-list .medal.m1').count() == 1 and '지난주 1위' in await pg.text_content('#board-list li:first-child'))
+        check('눈꽃 명패 표시', await pg.locator('#board-list .pl-snow').count() == 1)
+        await pg.click('#board-close')
+        await pg.click('#hangar-open'); await pg.wait_for_timeout(150)
+        check('겨울 기간: 눈사람 셔틀 · 겨울 한정 리본', await pg.locator('#shop-models canvas[data-model=snowman]').count() == 1 and await pg.locator('#shop-models .ribbon.winter').count() == 1)
+        await pg.click('#shop-tab-rank'); await pg.wait_for_timeout(80)
+        check('겨울 기간: 눈꽃 명패 · 루돌프 · 메리 뽀짝마스', await pg.locator('#shop-plates li').filter(has_text='눈꽃').count() == 1 and await pg.locator('#shop-embs .chip').filter(has_text='루돌프').count() == 1 and await pg.locator('#shop-titles .chip').filter(has_text='뽀짝마스').count() == 1)
+        check('출석·겨울·주간 보상 에러 없음', not errs and not errs2, '; '.join((errs + errs2)[:3]))
+        await ctx.close()
         await b.close()
 
     print(f'\n{sum(results)}/{len(results)} 통과')

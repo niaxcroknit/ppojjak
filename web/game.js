@@ -132,6 +132,7 @@
     candy: { name: '별사탕 크루저', rar: 2, price: 300, desc: '줄무늬 몸체 · 별 날개 · 반짝 꼬리' },
     whale: { name: '구름 고래', rar: 3, price: 600, desc: '물 뿜는 고래 · 구름 날개' },
     gold: { name: '황금 왕관호', rar: 3, price: 800, desc: '왕관 · 보석 창문 · 금가루 불꽃' },
+    snowman: { name: '눈사람 셔틀', rar: 2, price: 400, desc: '당근 코 · 빨간 목도리 · 눈송이 불꽃', limit: 'winter' },
   };
   // 순위표 꾸미기: 명패(줄 전체) · 글씨 효과 · 엠블럼(닉네임 앞 전용 그림) · 칭호(닉네임 아래 한 줄)
   const PLATES = {
@@ -140,6 +141,7 @@
     sakura: { name: '벚꽃 명패', rar: 2, price: 250, desc: '꽃잎이 살랑살랑' },
     neon: { name: '네온 명패', rar: 2, price: 300, desc: '테두리가 숨 쉬듯 빛나요' },
     royal: { name: '황금 왕실 명패', rar: 3, price: 700, desc: '금빛이 스윽 지나가요' },
+    snow: { name: '눈꽃 명패', rar: 2, price: 250, desc: '눈송이가 소복소복', limit: 'winter' },
   };
   const TEXTS = {
     basic: { name: '기본 하양', rar: 0, price: 0, c: '#f4ebff' }, mint: { name: '민트', rar: 1, price: 40, c: '#a5f8d5' }, peach: { name: '복숭아', rar: 1, price: 40, c: '#ffc69a' },
@@ -149,11 +151,18 @@
   const EMBLEMS = {
     none: { name: '없음', rar: 0, price: 0 }, wing: { name: '천사 날개', rar: 1, price: 150 }, heart: { name: '하트 방패', rar: 1, price: 150 },
     ufo: { name: 'UFO 사냥꾼', rar: 2, price: 200 }, crown: { name: '별 왕관', rar: 3, price: 250 },
+    rudolph: { name: '루돌프', rar: 2, price: 150, limit: 'winter' }, stamp: { name: '출석 도장', rar: 2, price: 0, earn: '출석 도장판 2장 채우면' },
   };
   const TITLES = {
     none: { name: '칭호 없음', rar: 0, price: 0 }, dodge: { name: '운석 피하기 장인', rar: 1, price: 120 }, hyper: { name: '귀여움 폭주 중', rar: 1, price: 120 },
     hunter: { name: 'UFO 잡는 귀요미', rar: 2, price: 150 }, cutest: { name: '우주 최강 귀요미', rar: 3, price: 200 },
+    xmas: { name: '메리 뽀짝마스', rar: 2, price: 120, limit: 'winter' }, regular: { name: '개근 귀요미', rar: 3, price: 0, earn: '출석 도장판 1장 채우면' },
   };
+  // v0.19 겨울 이벤트(한국 날짜). 테스트용으로 주소 끝에 ?winter=1 을 붙이면 미리 볼 수 있음
+  const WINTER = { from: '2026-12-01', to: '2026-12-31' };
+  const winterOn = () => /[?&]winter=1/.test(location.search) || (dayKey() >= WINTER.from && dayKey() <= WINTER.to);
+  // 상점에 보이는 것: 한정판은 기간 중이거나 이미 가진 것만, 보상 전용(earn)은 항상 보이되 구매 불가
+  const shopShows = (kind, k, it) => (it.limit ? winterOn() || !!skins[kind][k] : true);
   const DECO_TABLES = { plate: PLATES, text: TEXTS, emb: EMBLEMS, title: TITLES };
   const DECO_DEFAULT = { plate: 'basic', text: 'basic', emb: 'none', title: 'none' };
   const SETS = { gold: { name: '황금 세트', parts: [['model', 'gold'], ['plate', 'royal'], ['text', 'gold'], ['emb', 'crown']], off: 0.2 } };
@@ -220,7 +229,7 @@
   let runDress = {}, runTrophy = {}, runFriends = {};
   let refunded14 = false, refundNote = 0;
   let perks = {}; // 영구 업그레이드
-  let stars = 0, owned = {}, skins = { paint: { basic: true }, flame: { basic: true }, model: { basic: true }, plate: { basic: true }, text: { basic: true }, emb: { none: true }, title: { none: true } }, shipPaint = 'basic', flame = 'basic', shipModel = 'basic', deco = { ...DECO_DEFAULT }, refund175 = false; // 별조각 · 산 장식 · 산 색 // 구한 친구 · 도착한 가장 먼 행성 · 체포한 보스
+  let stars = 0, owned = {}, skins = { paint: { basic: true }, flame: { basic: true }, model: { basic: true }, plate: { basic: true }, text: { basic: true }, emb: { none: true }, title: { none: true } }, shipPaint = 'basic', flame = 'basic', shipModel = 'basic', deco = { ...DECO_DEFAULT }, refund175 = false, attend = { last: '', n: 0, cards: 0 }, rewardWeek = ''; // 별조각 · 산 장식 · 산 색 // 구한 친구 · 도착한 가장 먼 행성 · 체포한 보스
   let daily = { date: '', best: 0, done: false, streak: 0, lastDone: '' };
   // 입력
   const keys = new Set();
@@ -235,7 +244,7 @@
   let ufoX = 200, ufoY = 190, alienPhase, alienClock, dashX, dashY, dashVX, dashVY;
   let primaryStun, primarySpin, primaryNear; // primaryNear: { armed, cd }
   let visitors, visitorSpawn, nearCombo, nearClock;
-  let dents, impactLeft, impactSide, bolts, pebbles = [], pebbleClock = 0, pebbleNo = 0, dentHeal = 0, squishLeft = 0, squishText = null, weaponLeft, weaponAt, weaponDrop, shotClock, bullets, weaponLv = 0;
+  let dents, impactLeft, impactSide, bolts, hazards = [], hazardClock = 0, hazardNo = 0, pebbles = [], pebbleClock = 0, pebbleNo = 0, dentHeal = 0, squishLeft = 0, squishText = null, weaponLeft, weaponAt, weaponDrop, shotClock, bullets, weaponLv = 0;
   let tut = null; // 연습 비행(튜토리얼) 진행 상태
   let sceneTime = 0, sceneX = 0, sceneY = 0, sceneReturn = 'playing', captureBy = null;
   let dressLost = 0, trophyLost = false, lastDress = [], lastTrophy = [], card = null;
@@ -280,7 +289,7 @@
     dashX = dashY = dashVX = dashVY = 0;
     primaryStun = primarySpin = 0; primaryNear = { armed: false, cd: 0 };
     visitors = []; visitorSpawn = 25; nearCombo = nearClock = 0; // 추가 UFO: 25초, 50초
-    dents = []; impactLeft = 0; impactSide = 1; bolts = []; pebbles = []; pebbleClock = 6; pebbleNo = 0; dentHeal = 0; squishLeft = 0; squishText = null;
+    dents = []; impactLeft = 0; impactSide = 1; bolts = []; pebbles = []; pebbleClock = 6; pebbleNo = 0; hazards = []; hazardClock = 4; hazardNo = 0; dentHeal = 0; squishLeft = 0; squishText = null;
     weaponLeft = 0; weaponAt = 20; weaponDrop = null; shotClock = 0; bullets = []; weaponLv = 0;
     resumeLeft = 0; tut = null;
     flipLeft = 0; flipSpin = 0; swirlOrb = null; swirlArmed = false; beatPlan = []; beatPlanFor = -1; beatState = 'calm'; beatIdx = -1; bestBroken = false; runBest = best;
@@ -342,6 +351,8 @@
       stars += back;
     }
     refund175 = true;
+    if (data.attend && typeof data.attend === 'object') attend = { last: String(data.attend.last || '').slice(0, 10), n: clamp(Math.floor(Number(data.attend.n) || 0), 0, 7), cards: Math.max(0, Math.floor(Number(data.attend.cards) || 0)) };
+    if (typeof data.rewardWeek === 'string') rewardWeek = data.rewardWeek.slice(0, 10);
     if (data.perks && typeof data.perks === 'object') for (const k of Object.keys(PERKS)) if (data.perks[k] === true) perks[k] = true;
     if (PAINTS[data.paint] && skins.paint[data.paint]) shipPaint = data.paint;
     if (FLAMES[data.flame] && skins.flame[data.flame]) flame = data.flame;
@@ -357,7 +368,7 @@
     for (const k of DRESS_KEYS) if (unlocked(k) && !(k in loadout)) loadout[k] = true;
   }
   function saveProgress() {
-    store.set(KEY_PROGRESS, JSON.stringify({ found, observed, trophies, loadout, counts, gold, tips, friends, reached, arrested, stars, owned, skins, paint: shipPaint, flame, model: shipModel, deco, refund175, perks, trophyCount, trophyOn, refunded14 }));
+    store.set(KEY_PROGRESS, JSON.stringify({ found, observed, trophies, loadout, counts, gold, tips, friends, reached, arrested, stars, owned, skins, paint: shipPaint, flame, model: shipModel, deco, refund175, attend, rewardWeek, perks, trophyCount, trophyOn, refunded14 }));
   }
   const unlocked = (k) => !!owned[k]; // v0.13: 장식은 발견 후 ★별조각으로 구매
   // 황금 각인(영구): 깊은 궤도에서 3번 먹은 장식은, 다음 판부터 먹을 때마다 금빛으로 달려요.
@@ -395,6 +406,42 @@
     const reward = ' · ★+' + STAR_MISSION;
     toast('☆ 오늘의 미션 완료!' + reward, 4); burst(playerX, playerY, '#fff1aa'); tone(980, 0.2); buzz(40);
   }
+  // ═══ v0.19 출석 도장판: 하루 한 판 = 도장 하나(빠진 날이 있어도 안 지워짐), 7칸 채우면 한정 보상 ═══
+  const ATTEND_STAR = [10, 15, 20, 25, 30, 40, 60];
+  function stampAttend() {
+    if (tut) return null;
+    const today = dayKey();
+    if (attend.last === today) return null;
+    if (attend.n >= 7) attend.n = 0; // 새 도장판
+    attend.n++; attend.last = today;
+    const star = ATTEND_STAR[attend.n - 1]; giveStars(star);
+    let item = '';
+    if (attend.n === 7) {
+      attend.cards++;
+      if (attend.cards === 1) { skins.title.regular = true; item = '칭호 "개근 귀요미"'; }
+      else if (attend.cards === 2) { skins.emb.stamp = true; item = '엠블럼 "출석 도장"'; }
+      else { giveStars(100); item = '보너스 ★100'; }
+    }
+    return { n: attend.n, star, item };
+  }
+  function renderAttend() {
+    const done = attend.last === dayKey(), n = attend.n >= 7 && !done ? 0 : attend.n;
+    const dots = Array.from({ length: 7 }, (_, i) => '<i class="' + (i < n ? 'on' : '') + '"></i>').join('');
+    $('attend-card').innerHTML = '<small>출석 도장</small><span class="attend-dots">' + dots + '</span><em>' + (done ? '오늘 도장 ✓' : '한 판 하면 쾅!') + '</em>';
+  }
+  function openAttend() {
+    if (!['ready', 'over'].includes(mode)) return;
+    attendFrom = mode; mode = 'attend'; $('panel').inert = true; $('attend').hidden = false;
+    const done = attend.last === dayKey(), n = attend.n >= 7 && !done ? 0 : attend.n;
+    const nextPrize = attend.cards === 0 ? '칭호 "개근 귀요미"' : attend.cards === 1 ? '엠블럼 "출석 도장"' : '보너스 ★100';
+    $('attend-grid').innerHTML = ATTEND_STAR.map((st, i) => '<li class="' + (i < n ? 'on' : '') + (i === 6 ? ' big' : '') + '"><b>' + (i + 1) + '일</b>' + (i < n ? '<img class="emb" alt="" src="' + EMB_URL.stamp + '">' : '<span class="q">?</span>') + '<em>★' + st + '</em>' + (i === 6 ? '<small>+ ' + nextPrize + '</small>' : '') + '</li>').join('');
+    $('attend-note').textContent = (done ? '오늘 도장은 받았어요! 내일 또 와요.' : '오늘 한 판만 하면 도장 쾅!') + ' · 빠진 날이 있어도 도장은 안 지워져요.';
+    $('attend-close').focus();
+  }
+  let attendFrom = 'ready';
+  function closeAttend() { if (mode !== 'attend') return; $('attend').hidden = true; $('panel').inert = false; mode = attendFrom; renderAttend(); }
+  // ═══ v0.19 겨울 이벤트 배너 ═══
+  function renderWinter() { const on = winterOn(); $('winter-chip').hidden = !on; if (on) $('winter-chip').textContent = '겨울 이벤트 · 12/31까지 · 상점에 겨울 한정 등장'; }
   function renderDaily() {
     const m = todayMission();
     const state = daily.done ? '<b>완료 ✓</b>' : '최고 ' + Math.min(daily.best, m.goal) + '/' + m.goal;
@@ -690,6 +737,17 @@
         g.fillStyle = '#5fcf7a'; g.beginPath(); g.moveTo(-7, -12); g.lineTo(0, -9); g.lineTo(7, -12); g.lineTo(3, -14); g.lineTo(0, -18); g.lineTo(-3, -14); g.closePath(); g.fill();
         E(g, 0, -1, 6.5, 6.5, '#fff0f5'); face(g, 0, 0, 0.75);
       },
+      snowman(g, f, len) {
+        fl(g, 0, 15, '#9fd4ff', '#ffffff', f, len);
+        for (let i = 0; i < 3; i++) { const k = ((f >> 2) + i * 6) % 12; R(g, -3 + i * 3, 19 + k + len, 1, 1, '#ffffff'); } // 눈송이 불꽃
+        E(g, -10, 7, 4, 6, '#d8eaff'); E(g, 10, 7, 4, 6, '#d8eaff');
+        E(g, 0, 6, 10, 9, '#ffffff'); E(g, 0, -6, 8, 8, '#ffffff'); E(g, -3, 3, 3, 3, '#eef5ff');
+        R(g, -9, 0, 18, 3, '#ff5f6f'); R(g, 5, 0, 3, 8, '#ff5f6f'); R(g, 6, 3, 1, 4, '#d9404f'); // 목도리
+        E(g, 0, -7, 5, 5, '#a8e2ff'); face(g, 0, -6, 0.65);
+        g.fillStyle = '#ff9a4a'; g.beginPath(); g.moveTo(0, -4); g.lineTo(5, -3); g.lineTo(0, -2); g.closePath(); g.fill(); // 당근 코
+        R(g, -6, -15, 12, 2, '#33314d'); R(g, -4, -20, 8, 5, '#33314d'); R(g, -4, -16, 8, 1, '#ff5f6f'); // 모자
+        for (const y of [6, 10]) R(g, -1, y, 2, 2, '#33314d');
+      },
       whale(g, f, len) {
         fl(g, 0, 15, '#9fd4ff', '#eef8ff', f, len);
         for (const s of [-1, 1]) { E(g, s * 11, 6, 5, 4, '#ffffff'); E(g, s * 14, 3, 4, 3.5, '#f3f7ff'); E(g, s * 8, 9, 4, 3, '#e8eeff'); }
@@ -700,6 +758,8 @@
       },
     };
     const embs = {
+      rudolph(g) { R(g, 3, 1, 1, 4, '#a8572f'); R(g, 2, 2, 1, 1, '#a8572f'); R(g, 12, 1, 1, 4, '#a8572f'); R(g, 13, 2, 1, 1, '#a8572f'); E(g, 8, 9, 5, 5, '#c08050'); E(g, 8, 11, 3, 2.5, '#e8b890'); R(g, 5, 7, 2, 2, '#33314d'); R(g, 9, 7, 2, 2, '#33314d'); E(g, 8, 11, 2, 2, '#ff3b5c'); },
+      stamp(g) { E(g, 8, 8, 7, 7, '#ff6f9a'); E(g, 8, 8, 5.5, 5.5, '#ffd0e0'); E(g, 8, 9, 2.6, 2.2, '#ff6f9a'); for (const [x, y] of [[5, 5.5], [8, 4.5], [11, 5.5]]) E(g, x, y, 1.2, 1.2, '#ff6f9a'); },
       crown(g) { ST(g, 8, 6, 5, '#ffd76a'); g.fillStyle = '#ffd76a'; g.beginPath(); g.moveTo(2, 14); g.lineTo(2, 8); g.lineTo(5, 11); g.lineTo(8, 7); g.lineTo(11, 11); g.lineTo(14, 8); g.lineTo(14, 14); g.fill(); R(g, 7, 11, 2, 2, '#ff6f9a'); R(g, 2, 13, 12, 1, '#c9932d'); },
       wing(g) { for (const s of [-1, 1]) { E(g, 8 + s * 4, 8, 3.5, 5, '#ffffff'); E(g, 8 + s * 6, 6, 2.5, 3.5, '#eaf2ff'); } E(g, 8, 9, 2.2, 2.2, '#ffd76a'); },
       heart(g) { E(g, 5.5, 6, 3.5, 3.5, '#ff6f9a'); E(g, 10.5, 6, 3.5, 3.5, '#ff6f9a'); g.fillStyle = '#ff6f9a'; g.beginPath(); g.moveTo(2, 7); g.lineTo(8, 14); g.lineTo(14, 7); g.fill(); R(g, 4, 4, 2, 2, '#ffd0e0'); },
@@ -934,9 +994,10 @@
     hb.disabled = on;
     const grid = $('shop-models'); grid.replaceChildren();
     for (const [k, m] of Object.entries(MODELS)) {
+      if (!shopShows('model', k, m)) continue;
       const own = !!skins.model[k], c = document.createElement('button');
       c.type = 'button'; c.className = 'shop-card l' + m.rar + (shopPick === k ? ' pick' : '') + (shipModel === k ? ' using' : '');
-      c.innerHTML = (m.isNew && !own ? '<i class="ribbon">NEW</i>' : '') + '<span class="art"><canvas data-model="' + k + '" width="60" height="56"></canvas></span>' + rarTag(m.rar) + '<b></b><small></small><span class="price"></span>';
+      c.innerHTML = (m.limit ? '<i class="ribbon winter">겨울 한정</i>' : m.isNew && !own ? '<i class="ribbon">NEW</i>' : '') + '<span class="art"><canvas data-model="' + k + '" width="60" height="56"></canvas></span>' + rarTag(m.rar) + '<b></b><small></small><span class="price"></span>';
       c.querySelector('b').textContent = m.name; c.querySelector('small').textContent = m.desc;
       c.querySelector('.price').innerHTML = shipModel === k ? '<span class="own">장착 중</span>' : own ? '<span class="own dim">보유</span>' : '<em>★ ' + m.price.toLocaleString('ko-KR') + '</em>';
       c.onclick = () => { shopPick = k; buyArmed = ''; refreshShop(); tone(660, 0.04); };
@@ -946,11 +1007,12 @@
     decorateRow($('deco-preview'), nick || '내 닉네임', decoCode(), true);
     const plates = $('shop-plates'); plates.replaceChildren();
     for (const [k, pl] of Object.entries(PLATES)) {
+      if (!shopShows('plate', k, pl)) continue;
       const own = !!skins.plate[k], li = document.createElement('li'), id2 = 'plate:' + k;
       li.innerHTML = '<b>·</b><span></span><em></em>';
       decorateRow(li, pl.name, 'p=' + k + ';t=' + (k === 'royal' ? 'gold' : k === 'neon' ? 'glow' : 'basic'), false);
       li.classList.add('shop-plate'); if (deco.plate === k) li.classList.add('using');
-      li.querySelector('.nmbox').insertAdjacentHTML('beforeend', '<small class="ttl">' + pl.desc + ' ' + rarTag(pl.rar) + '</small>');
+      li.querySelector('.nmbox').insertAdjacentHTML('beforeend', '<small class="ttl">' + pl.desc + ' ' + rarTag(pl.rar) + (pl.limit ? ' <span class="rar winter">겨울 한정</span>' : '') + '</small>');
       li.children[2].innerHTML = deco.plate === k ? '<span class="own">사용 중</span>' : own ? '<span class="own dim">고르기</span>' : buyArmed === id2 ? '<span class="armed-t">눌러서 구매!</span>' : '★ ' + pl.price;
       li.onclick = () => (own ? (equipDeco('plate', k), refreshHangar(), tone(620)) : tryBuy(id2, pl.price, () => { skins.plate[k] = true; equipDeco('plate', k); }));
       plates.append(li);
@@ -958,15 +1020,16 @@
     for (const [kind, table, box] of [['text', TEXTS, 'shop-texts'], ['emb', EMBLEMS, 'shop-embs'], ['title', TITLES, 'shop-titles']]) {
       const el = $(box); el.replaceChildren();
       for (const [k, it] of Object.entries(table)) {
+        if (!shopShows(kind, k, it)) continue;
         const own = !!skins[kind][k], on2 = deco[kind] === k, id3 = kind + ':' + k, b = document.createElement('button');
-        b.type = 'button'; b.className = 'chip r' + it.rar + (on2 ? ' on' : '') + (buyArmed === id3 ? ' armed' : '');
+        b.type = 'button'; b.className = 'chip r' + it.rar + (on2 ? ' on' : '') + (buyArmed === id3 ? ' armed' : '') + (it.limit ? ' winter' : '') + (it.earn && !own ? ' locked' : '');
         const label = document.createElement('span');
         if (kind === 'text') { label.className = 'tx-' + k; if (!it.fx) label.style.color = it.c; label.textContent = it.name; }
         else if (kind === 'emb') { if (k !== 'none') b.insertAdjacentHTML('beforeend', '<img class="emb" alt="" src="' + EMB_URL[k] + '">'); label.textContent = it.name; }
         else label.textContent = (k === 'none' ? '' : '✦ ') + it.name;
         b.append(label);
-        b.insertAdjacentHTML('beforeend', on2 ? '<small class="own">사용 중</small>' : own ? '' : buyArmed === id3 ? '<small class="armed-t">눌러서 구매!</small>' : '<em>★' + it.price + '</em>');
-        b.onclick = () => (own ? (equipDeco(kind, k), refreshHangar(), tone(620)) : tryBuy(id3, it.price, () => { skins[kind][k] = true; equipDeco(kind, k); }));
+        b.insertAdjacentHTML('beforeend', on2 ? '<small class="own">사용 중</small>' : own ? '' : it.earn ? '<small class="earn">' + it.earn + '</small>' : buyArmed === id3 ? '<small class="armed-t">눌러서 구매!</small>' : '<em>★' + it.price + '</em>');
+        b.onclick = () => (own ? (equipDeco(kind, k), refreshHangar(), tone(620)) : it.earn ? (hangarMsg('구매 못 해요 · ' + it.earn + ' 받아요'), tone(200, 0.08)) : tryBuy(id3, it.price, () => { skins[kind][k] = true; equipDeco(kind, k); }));
         el.append(b);
       }
     }
@@ -1210,7 +1273,8 @@
   }
   function show(message, label) {
     $('panel').hidden = false; $('coach').hidden = true; $('panel').classList.remove('quick');
-    for (const id of ['near-line', 'rank-line', 'nick-box', 'over-more']) $(id).hidden = true;
+    for (const id of ['near-line', 'rank-line', 'nick-box', 'over-more', 'attend-line']) $(id).hidden = true;
+    renderAttend(); renderWinter();
     $('message').textContent = message;
     $('start').innerHTML = label + ' <span>↗\uFE0E</span>';
     renderDaily();
@@ -1389,7 +1453,7 @@
     for (const l of loot) collectTrophy(l.k);
     loot = [];
     const timeStars = Math.floor(elapsed * STAR_PER_SEC);
-    giveStars(timeStars); saveProgress();
+    giveStars(timeStars); const stamp = stampAttend(); saveProgress();
     const dressKeys = lastDress.length ? lastDress : DRESS_KEYS.filter((k) => runDress[k]);
     const trophyKeys = lastTrophy.length ? lastTrophy : TROPHY_KEYS.filter((k) => runTrophy[k]);
     const friendKeys = FRIEND_KEYS.filter((k) => runFriends[k]);
@@ -1447,6 +1511,7 @@
     $('start').innerHTML = (course ? '오늘의 코스 다시' : '다시 도전') + ' <small>· 톡!</small> <span>↗\uFE0E</span>';
     $('panel').classList.add('quick'); overAt = performance.now();
     rankAfterRun(score, Math.floor(elapsed));
+    if (stamp) { const al = $('attend-line'); al.hidden = false; al.innerHTML = '<img class="emb" alt="" src="' + EMB_URL.stamp + '"><span></span>'; al.lastChild.textContent = '출석 도장 쾅! ' + stamp.n + '/7 · ★+' + stamp.star + (stamp.item ? ' · ' + stamp.item + ' 획득!' : ''); }
     runDress = {}; runTrophy = {}; runFriends = {}; lastDress = []; lastTrophy = []; // 게임오버: 이번 판에 얻은 것은 모두 날아감
     checkDaily(); logRun(); saveDaily(); renderDaily();
     sync();
@@ -1534,17 +1599,40 @@
     for (const part of String(s || '').split(';')) { const [a, v] = part.split('='); const kind = map[a]; if (kind && DECO_TABLES[kind][v]) d[kind] = v; }
     return d;
   }
-  function decorateRow(li, name, code, mine) {
+  function decorateRow(li, name, code, mine, medal) {
     const d = parseDeco(code);
-    li.className = 'board-row pl-' + d.plate + (mine ? ' mine' : '');
+    li.className = 'board-row pl-' + d.plate + (mine ? ' mine' : '') + (medal ? ' medal' + medal : '');
     const sp = li.children[1]; sp.replaceChildren();
+    if (medal >= 1 && medal <= 3) { const m = document.createElement('i'); m.className = 'medal m' + medal; m.textContent = medal; m.title = '지난주 ' + medal + '위'; sp.append(m); }
     if (d.emb !== 'none' && EMB_URL[d.emb]) { const im = document.createElement('img'); im.className = 'emb'; im.src = EMB_URL[d.emb]; im.alt = ''; sp.append(im); }
     const box = document.createElement('span'); box.className = 'nmbox';
     const n = document.createElement('span'); n.className = 'nm tx-' + d.text; n.textContent = name;
     if (!TEXTS[d.text].fx) n.style.color = TEXTS[d.text].c;
     box.append(n);
-    if (d.title !== 'none') { const tt = document.createElement('small'); tt.className = 'ttl'; tt.textContent = '✦ ' + TITLES[d.title].name; box.append(tt); }
+    if (medal >= 1 && medal <= 3) { const tt = document.createElement('small'); tt.className = 'ttl medal-t'; tt.textContent = '★ 지난주 ' + medal + '위'; box.append(tt); }
+    else if (d.title !== 'none') { const tt = document.createElement('small'); tt.className = 'ttl'; tt.textContent = '✦ ' + TITLES[d.title].name; box.append(tt); }
     sp.append(box);
+  }
+  // ═══ v0.19 주간 순위 보상: 이번 주 처음 열 때 지난주 자유 비행 순위로 ★ (1~3위는 이번 주 내내 메달) ═══
+  async function checkWeekReward() {
+    const wk = weekKey();
+    if (rewardWeek === wk) return;
+    try {
+      const r = await rpc('weekly_reward', { p_device: deviceId });
+      if (!r || !r.ok) return;
+      rewardWeek = wk;
+      if (r.rank) {
+        const top10 = r.total >= 10 && r.rank <= Math.ceil(r.total * 0.1);
+        const st = r.rank === 1 ? 100 : r.rank === 2 ? 70 : r.rank === 3 ? 50 : top10 ? 30 : 20;
+        stars += st;
+        const el = $('week-reward'); el.hidden = false;
+        el.innerHTML = '<b></b><span></span>';
+        el.firstChild.textContent = '지난주 자유 비행 ' + r.rank + '위 / ' + r.total + '명 · ★+' + st;
+        el.lastChild.textContent = r.rank <= 3 ? '이번 주 순위표에 ' + ['금', '은', '동'][r.rank - 1] + '메달이 달려요!' : top10 ? '상위 10%! 이번 주엔 메달 노려 봐요' : '참가 보상 · 이번 주엔 3위 안에 들면 메달!';
+        tone(988, 0.12); setTimeout(() => tone(1318, 0.14), 100);
+      }
+      saveProgress(); sync();
+    } catch {}
   }
   let profileTimer = 0;
   function pushProfile() { // 오늘 이미 올라간 내 기록에도 닉네임·꾸미기를 바로 반영
@@ -1696,7 +1784,7 @@
         const li = document.createElement('li');
         li.innerHTML = '<b></b><span></span><em></em>';
         li.children[0].textContent = e.rank; li.children[2].textContent = ko(e.score) + '점';
-        decorateRow(li, e.nick, e.deco, !!e.mine);
+        decorateRow(li, e.nick, e.deco, !!e.mine, e.medal);
         list.append(li);
       }
       if (!(r.top || []).length) $('board-me').textContent = '아직 아무도 없어요 · ' + PERIOD[want] + ' 1등 기회!';
@@ -1724,6 +1812,7 @@
     if (mode === 'book') { closeBook(); return true; }
     if (mode === 'journey') { closeJourney(); return true; }
     if (mode === 'intro') { introSkip(); return true; }
+    if (mode === 'attend') { closeAttend(); return true; }
     if (mode === 'board') { closeBoard(); return true; }
     if (mode === 'hangar') { closeHangar(); return true; }
     if (mode === 'playing' || mode === 'capture') { pause(); return true; }
@@ -1882,6 +1971,82 @@
   // 12. 충돌 흔적 · 별탄 무기
   // ═══════════════════════════════════════════════════════════════
   // v0.17.1 부스러기 운석: 작고 빠르고 불규칙하게 떨어짐. 맞아도 안 죽고 기체가 찌그러질 뿐(웃음 포인트).
+  // ═══ v0.19 은하마다 다른 장애물 (네온 은하에는 없음) ═══
+  // 맞으면 운석과 똑같이(토끼 귀가 막아 주거나 게임오버). 조작감은 절대 안 바꿈.
+  function hurt(x, y, msg, why) {
+    if (hyperOn() || invincible > 0) return false;
+    if (lives > 0) { lives--; invincible = 2.2; dentShip(x); toast('{rabbit} 토끼 귀가 막아 줬다!'); tone(320); buzz(60); return false; }
+    die(msg, x, y, why); return true;
+  }
+  function spawnHazard(kind) {
+    hazardNo++;
+    const r = (slot) => rnd(5000 + hazardNo, slot), top = flipOn() ? height + 30 : -40;
+    if (kind === 'cloud') hazards.push({ k: 'cloud', x: 40 + r(1) * (width - 80), y: -70, w: 70 + r(2) * 40, vx: (r(3) - 0.5) * 30, vy: 55, t: 0 });
+    else if (kind === 'choco') { // 위쪽 한쪽 모서리에서 비스듬히 — 0.9초 점선 예고 후 칩 6개
+      const fromL = r(1) < 0.5, x0 = fromL ? 20 + r(2) * width * 0.3 : width - 20 - r(2) * width * 0.3, ang = (fromL ? 1 : -1) * (0.35 + r(3) * 0.25);
+      hazards.push({ k: 'choco', x: x0, y: HUD_BAND + 20, ang, t: 0, fired: false });
+    } else if (kind === 'peach') hazards.push({ k: 'peach', x: 50 + r(1) * (width - 100), y: -30, vy: 150 * pace(), pop: height * (0.32 + r(2) * 0.12), t: 0 });
+    else if (kind === 'aurora') { const gap = 120; hazards.push({ k: 'aurora', y: height * (0.3 + r(1) * 0.25), gx: 30 + r(2) * (width - gap - 60), gap, t: 0 }); }
+    else if (kind === 'jelly') hazards.push({ k: 'jelly', x: 40 + r(1) * (width - 80), y: -30, vx: (r(2) < 0.5 ? -1 : 1) * 150 * pace(), vy: 120 * pace(), t: 0 });
+  }
+  const HZ_EVERY = { cloud: 6, choco: 7, peach: 6.5, aurora: 8, jelly: 5 };
+  const HZ_DIE = { choco: ['초코칩 비에 맞았어요. 달달하게 아파요', '초코칩'], seed: ['복숭아 씨앗에 콕! 한 번 더?', '복숭아 씨'], aurora: ['오로라 커튼에 걸렸어요. 빈틈은 하나뿐!', '오로라'], jelly: ['포도 젤리에 철퍽! 한 번 더?', '포도 젤리'] };
+  function updateHazards(dt, py) {
+    const G = galaxy();
+    if (G.hz && !tut && !boss && !saga && !rescue && !flipOn()) {
+      hazardClock -= dt;
+      if (hazardClock <= 0) { hazardClock = HZ_EVERY[G.hz] * (0.85 + rnd(6000 + hazardNo, 1) * 0.3); spawnHazard(G.hz); if (!tips['hz_' + G.hz]) tip('hz_' + G.hz, G.hint); }
+    }
+    for (const h of hazards) {
+      h.t += dt;
+      if (h.k === 'cloud') { h.x += h.vx * dt; h.y += h.vy * dt; continue; } // 해 없음 — 가리기만
+      if (h.k === 'choco') {
+        if (!h.fired && h.t > 0.9) { h.fired = true; for (let i = 0; i < 6; i++) hazards.push({ k: 'chip', x: h.x - Math.sin(h.ang) * i * 26, y: h.y - Math.cos(h.ang) * i * 26, vx: Math.sin(h.ang) * 330 * pace(), vy: Math.cos(h.ang) * 330 * pace(), t: 0 }); tone(700, 0.05); }
+        if (h.t > 1.2) h.dead = true;
+        continue;
+      }
+      if (h.k === 'peach') { h.y += h.vy * dt; if (h.y >= h.pop) { h.dead = true; burst(h.x, h.y, '#ffb07a'); tone(240, 0.1); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.26; hazards.push({ k: 'seed', x: h.x, y: h.y, vx: Math.cos(a) * 140 * pace(), vy: Math.sin(a) * 140 * pace(), t: 0 }); } } }
+      if (h.k === 'jelly') { h.x += h.vx * dt; h.y += h.vy * dt; if (h.x < 16 || h.x > width - 16) { h.vx = -h.vx; h.x = clamp(h.x, 16, width - 16); tone(420, 0.03); } }
+      if (h.k === 'chip' || h.k === 'seed') { h.x += h.vx * dt; h.y += h.vy * dt; }
+      if (h.k === 'aurora') {
+        if (h.t > 2.0) h.dead = true;
+        if (h.t > 1.2 && h.t < 2.0 && Math.abs(py - h.y) < 14 && !(playerX > h.gx + 14 && playerX < h.gx + h.gap - 14)) { const d = HZ_DIE.aurora; if (hurt(playerX, h.y, d[0], d[1])) return; }
+        continue;
+      }
+      const rr = h.k === 'jelly' ? 26 : h.k === 'peach' ? 22 : 16;
+      if (h.k !== 'peach' && Math.hypot(playerX - h.x, py - h.y) < rr) {
+        if (hyperOn()) { h.dead = true; burst(h.x, h.y, '#fff1aa'); points += 2; continue; }
+        const d = HZ_DIE[h.k] || HZ_DIE.choco; h.dead = true;
+        if (hurt(h.x, h.y, d[0], d[1])) return;
+      }
+    }
+    hazards = hazards.filter((h) => !h.dead && h.y < height + 90 && h.y > -120 && (h.k === 'aurora' || (h.x > -60 && h.x < width + 60)));
+  }
+  function drawHazards() {
+    for (const h of hazards) {
+      const x = S(h.x), y = S(h.y);
+      if (h.k === 'cloud') { // 폭신한 솜사탕 구름(운석을 가림)
+        const w = h.w;
+        for (const [dx, dy, r] of [[-w * 0.45, 6, w * 0.32], [0, -6, w * 0.42], [w * 0.45, 4, w * 0.34], [-w * 0.15, 14, w * 0.36], [w * 0.2, 14, w * 0.36]]) ellipse(S(h.x + dx), S(h.y + dy), r, r * 0.8, '#ffc9de');
+        for (const [dx, dy, r] of [[-w * 0.2, -10, w * 0.18], [w * 0.15, -14, w * 0.14]]) ellipse(S(h.x + dx), S(h.y + dy), r, r * 0.7, '#ffe4ef');
+      } else if (h.k === 'choco') { // 예고 점선
+        if ((tick >> 2) & 1) { ctx.save(); ctx.strokeStyle = '#ffcf9a'; ctx.lineWidth = 4; ctx.setLineDash([6, 8]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(S(h.x + Math.sin(h.ang) * height * 1.4), S(h.y + Math.cos(h.ang) * height * 1.4)); ctx.stroke(); ctx.restore(); }
+      } else if (h.k === 'chip') { ellipse(x, y, 7, 6, '#5a3520'); ctx.fillStyle = '#3b2213'; ctx.fillRect(x - 3, y - 2, 2, 2); ctx.fillRect(x + 1, y + 1, 2, 2); }
+      else if (h.k === 'peach') {
+        const blink = h.pop - h.y < 80 && (tick >> 2) & 1;
+        ellipse(x, y, 13, 12, blink ? '#ffffff' : '#ffb07a'); ellipse(x - 4, y - 3, 4, 4, '#ffd0b0'); ctx.fillStyle = '#5fcf7a'; ctx.fillRect(x - 1, y - 16, 3, 5); ellipse(x + 5, y - 14, 5, 2.5, '#5fcf7a');
+      } else if (h.k === 'seed') ellipse(x, y, 5, 6, '#a8572f');
+      else if (h.k === 'aurora') {
+        const on = h.t > 1.2, yy = S(h.y);
+        if (!on) { if ((tick >> 2) & 1) { ctx.save(); ctx.strokeStyle = '#9fd4ff'; ctx.lineWidth = 2; ctx.setLineDash([8, 8]); ctx.beginPath(); ctx.moveTo(0, yy - 12); ctx.lineTo(S(h.gx), yy - 12); ctx.moveTo(S(h.gx + h.gap), yy - 12); ctx.lineTo(width, yy - 12); ctx.moveTo(0, yy + 12); ctx.lineTo(S(h.gx), yy + 12); ctx.moveTo(S(h.gx + h.gap), yy + 12); ctx.lineTo(width, yy + 12); ctx.stroke(); ctx.restore(); } }
+        else { for (const [a, b] of [[0, h.gx], [h.gx + h.gap, width]]) { ctx.fillStyle = '#9fd4ff88'; ctx.fillRect(S(a), yy - 12, S(b - a), 24); ctx.fillStyle = '#e6f6ff'; ctx.fillRect(S(a), yy - 3, S(b - a), 6); ctx.fillStyle = '#c9b5f488'; ctx.fillRect(S(a), yy + 8, S(b - a), 4); } }
+      } else if (h.k === 'jelly') {
+        const sq = (tick >> 3) & 1;
+        ellipse(x, y, 15 + sq, 14 - sq, '#9b5fd6'); ellipse(x, y + 4, 12, 8, '#7d43b8'); ellipse(x - 5, y - 5, 4, 3, '#e0c4ff');
+        ctx.fillStyle = '#33214d'; ctx.fillRect(x - 5, y - 1, 2, 3); ctx.fillRect(x + 3, y - 1, 2, 3);
+      }
+    }
+  }
   function updatePebbles(dt, py) {
     if (!tut && elapsed > 5 && !boss) {
       pebbleClock -= dt;
@@ -2152,10 +2317,14 @@
   const lap = () => Math.floor(planetIdx / PLANETS.length);
   // v0.18 은하: 행성 3개 + 세뇌된 친구들 = 은하 하나. 외계인 왕이 친구들을 다시 데려가서 다음 은하로(끝없이)
   const GALAXIES = [
-    { name: '네온 은하', tint: null }, { name: '솜사탕 은하', tint: '#ff9cc4' }, { name: '민트 초코 은하', tint: '#5ff5d0' },
-    { name: '복숭아 은하', tint: '#ffb07a' }, { name: '오로라 은하', tint: '#9fd4ff' }, { name: '포도 젤리 은하', tint: '#c77dff' },
+    { name: '네온 은하', tint: null, hz: null },
+    { name: '솜사탕 은하', tint: '#ff9cc4', hz: 'cloud', hint: '솜사탕 구름 뒤에 운석이 숨어 있어요' },
+    { name: '민트 초코 은하', tint: '#5ff5d0', hz: 'choco', hint: '점선이 보이면 초코칩 비가 비스듬히 쏟아져요' },
+    { name: '복숭아 은하', tint: '#ffb07a', hz: 'peach', hint: '깜빡이는 복숭아가 펑! 씨앗이 사방으로' },
+    { name: '오로라 은하', tint: '#9fd4ff', hz: 'aurora', hint: '오로라 커튼이 가로로 쫙 · 빈틈으로 쏙' },
+    { name: '포도 젤리 은하', tint: '#c77dff', hz: 'jelly', hint: '포도 젤리가 벽에 통통 튕기며 내려와요' },
   ];
-  const galaxy = () => { const L = lap(); return L < GALAXIES.length ? GALAXIES[L] : { name: GALAXIES[1 + ((L - 1) % (GALAXIES.length - 1))].name + ' ' + (L + 1), tint: GALAXIES[1 + ((L - 1) % (GALAXIES.length - 1))].tint }; };
+  const galaxy = () => { const L = lap(); if (L < GALAXIES.length) return GALAXIES[L]; const G = GALAXIES[1 + ((L - 1) % (GALAXIES.length - 1))]; return { ...G, name: G.name + ' ' + (L + 1) }; };
   const FRIEND_BOSS = { name: '세뇌된 친구들', boss: { short: '배신자 3인조', subj: '친구들이', obj: '친구들을', name: '배신자 3인조 (세뇌됨)', hp: 90, color: '#c9b5f4', attack: 'friends' }, friend: 'f_bunny' };
   const FRIEND_LINES = [['f_bunny', '당근이나 먹어라!!', '#ffc69a'], ['f_chick', '삐약(진심)', '#fff1aa'], ['f_cat', '냥. 꺼져.', '#d8bcff']];
   const friendCount = () => FRIEND_KEYS.filter((k) => runFriends[k]).length; // 이번 판에 함께 다니는 친구
@@ -2325,7 +2494,7 @@
         saga = null;
         nextPlanet(true);
         const G = galaxy();
-        splash(G.name, 'GALAXY ' + (lap() + 1) + ' · 저 왕관 쓴 놈 잡으러 간다', 'planet', 2.8);
+        splash(G.name, 'GALAXY ' + (lap() + 1) + ' · ' + (G.hint || '저 왕관 쓴 놈 잡으러 간다'), 'planet', 3.2);
         galaxyBest = Math.max(galaxyBest, lap() + 1);
       }
     }
@@ -2745,7 +2914,7 @@
   }
   function clearRocks() {
     for (const o of obstacles) if (o.y > -20 && o.y < height + 20) burst(o.x + 17, o.y + 17, '#d8c7ec');
-    obstacles = []; pebbles = [];
+    obstacles = []; pebbles = []; hazards = hazards.filter((h) => h.k === 'cloud');
   }
   // 전환 순간 UFO들도 반대편으로(기체와 길이 엇갈려 억울하게 잡히지 않게)
   function mirrorAliens() {
@@ -2993,6 +3162,7 @@
     }
     obstacles = obstacles.filter((o) => o.y < height + 40 && o.y > -80);
     updatePebbles(dt * slow, py); if (mode !== 'playing') return;
+    updateHazards(dt * slow, py); if (mode !== 'playing') return;
 
     if (tick % 3 === 0) particles.push({ x: playerX + (Math.random() - 0.5) * 5, y: py + 32 * dirY(), life: 1, vy: 90 * dirY() });
     for (const p of particles) { p.y += (p.vy || 90) * dt; p.life -= dt * 2; }
@@ -3228,6 +3398,10 @@
     const P = planet(), G = galaxy();
     ctx.fillStyle = P.bg; ctx.fillRect(0, 0, width, height);
     if (G.tint) { ctx.globalAlpha = 0.13; ctx.fillStyle = G.tint; ctx.fillRect(0, 0, width, height); ctx.globalAlpha = 1; } // 은하마다 하늘색이 다름
+    if (winterOn()) { // 겨울 이벤트: 도트 눈송이가 내려요
+      ctx.fillStyle = '#ffffffcc';
+      for (let i = 0; i < 34; i++) { const tt = t * (0.02 + (i % 4) * 0.008); const x = S(wrap(i * 97.3 + Math.sin(tt * 0.02 + i) * 14, width)), y = S(wrap(i * 61.7 + tt, height)); const z = i % 3 ? PX : PX * 2; ctx.fillRect(x, y, z, z); }
+    }
     // 배경 별: 도트 1칸짜리, 반짝임도 두 단계로만
     for (let i = 0; i < 55; i++) {
       const tt = t + bgBoost * (1 + (i % 3)) - revScroll;
@@ -3338,6 +3512,7 @@
     drawBackground(t);
     drawRocks();
     drawPebbles();
+    drawHazards();
     drawPickups();
     drawCombat();
     for (const p of particles) { ctx.globalAlpha = p.life * 0.5; star(S(p.x), S(p.y), 3 * p.life, '#ffdcab'); }
@@ -3469,6 +3644,7 @@
   $('rank-line').onclick = () => openBoard();
   $('board-tab-free').onclick = () => openBoard('free');
   $('board-nick').onclick = () => openIntro(true);
+  $('attend-card').onclick = openAttend; $('attend-close').onclick = closeAttend;
   $('shop-tab-ship').onclick = () => { shopTab = 'ship'; buyArmed = ''; refreshShop(); };
   $('shop-tab-rank').onclick = () => { shopTab = 'rank'; buyArmed = ''; refreshShop(); };
   $('shop-hero-buy').onclick = shopHeroBuy;
@@ -3538,6 +3714,7 @@
       else if (mode === 'book') closeBook();
       else if (mode === 'journey') closeJourney();
       else if (mode === 'intro') introSkip();
+      else if (mode === 'attend') closeAttend();
       else if (mode === 'board') closeBoard();
       else if (mode === 'hangar') closeHangar();
       else if (['playing', 'capture', 'paused'].includes(mode)) pause();
@@ -3578,7 +3755,7 @@
   if (scoreReset) $('message').textContent = '점수 기준이 바뀌어서 최고 기록을 새로 시작해요. 도감·장식·친구는 그대로예요!';
   refreshSound();
   refreshHaptic();
-  loadDaily(); saveDaily(); renderDaily();
+  loadDaily(); saveDaily(); renderDaily(); renderAttend(); renderWinter(); checkWeekReward();
   renderDebug();
   refreshBook();
   resize();

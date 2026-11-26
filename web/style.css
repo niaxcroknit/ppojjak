@@ -499,7 +499,7 @@ h1.title-ko { letter-spacing: -1px; }
 
 /* 빠른 결과 띠: 게임 장면이 비치고, 아래쪽에 핵심만 */
 .overlay.quick { justify-content: flex-end; background: linear-gradient(180deg, #15152d00 30%, #15152dcc 62%, #15152df2); backdrop-filter: none; padding-bottom: 22px; cursor: pointer; }
-.overlay.quick > :not(#result):not(#near-line):not(#rank-line):not(#nick-box):not(#start):not(#over-more) { display: none !important; }
+.overlay.quick > :not(#result):not(#near-line):not(#attend-line):not(#rank-line):not(#nick-box):not(#start):not(#over-more) { display: none !important; }
 .overlay.quick > #result { margin-top: auto; }
 .overlay.quick #result { font-family: var(--label); font-weight: 900; font-size: 16px; color: #e4d6ff; }
 .near-line { font-family: var(--cute); font-size: 30px; line-height: 1.2; color: #fff3c4; text-shadow: 0 3px 0 #7a5a12; margin: 6px 0 4px; }
@@ -649,3 +649,42 @@ h1.title-ko { letter-spacing: -1px; }
 @media (prefers-reduced-motion: reduce) { .board-row::before, .board-row, .tx-rainbow { animation: none !important; } }
 .board-row .nm.tx-glow { padding: 0 4px; text-shadow: 0 0 4px #5ff5d0, 0 0 8px #5ff5d088; }
 .board-row.mine.pl-royal { border-color: #ffd76a; } .board-row.mine.pl-neon { border-color: #5ff5d0; }
+
+/* ═══ v0.19 출석 도장 · 겨울 이벤트 · 주간 보상 · 메달 ═══ */
+.attend-card { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; width: 100%; margin-top: 8px; padding: 10px 14px; border-radius: 14px; border: 1px solid #ff9cc466; background: linear-gradient(90deg, #3a2240, #26203f); color: #f4ebff; cursor: pointer; font-family: var(--label); }
+.attend-card small { font: 900 12px var(--label); color: #ffb6d3; }
+.attend-card em { font-style: normal; font: 800 12px var(--label); color: #fff3c4; }
+.attend-dots { display: flex; gap: 5px; justify-content: center; }
+.attend-dots i { width: 12px; height: 12px; border-radius: 50%; background: #3f3770; box-shadow: inset 0 0 0 2px #5a4f8a; }
+.attend-dots i.on { background: #ff6f9a; box-shadow: inset 0 0 0 2px #ffd0e0, 0 0 6px #ff6f9a88; }
+.attend-grid { list-style: none; padding: 0; margin: 14px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.attend-grid li { position: relative; display: grid; justify-items: center; gap: 4px; padding: 12px 6px 10px; border-radius: 16px; background: #2a2548; border: 2px dashed #4b4180; }
+.attend-grid li.on { border-style: solid; border-color: #ff9cc4; background: linear-gradient(180deg, #4a2a4f, #2f2347); }
+.attend-grid li.big { grid-column: 1 / -1; border-color: #ffd76a; background: linear-gradient(90deg, #3d3020, #2a2440); }
+.attend-grid li b { font: 900 13px var(--label); color: #d8cdf2; }
+.attend-grid li img.emb, .attend-grid li .q { width: 36px; height: 36px; image-rendering: pixelated; }
+.attend-grid li .q { display: grid; place-items: center; border-radius: 50%; background: #1b1834; color: #5a4f8a; font: 400 20px var(--cute); }
+.attend-grid li.on img.emb { animation: stampin .35s steps(3); }
+@keyframes stampin { from { transform: scale(1.8) rotate(-12deg); opacity: 0; } }
+.attend-grid li em { font-style: normal; font: 400 14px var(--cute); color: #ffd76a; }
+.attend-grid li small { font: 900 12px var(--label); color: #fff3c4; }
+.attend-note { margin-top: 14px; font: 800 12px var(--label); color: #b4aad6; text-align: center; word-break: keep-all; }
+.attend-line { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 2px 0 8px; font: 900 13px var(--label); color: #ffb6d3; }
+.attend-line img.emb { width: 22px; height: 22px; image-rendering: pixelated; animation: stampin .35s steps(3); }
+.winter-chip { display: inline-block; margin: 0 0 6px; padding: 5px 10px; border-radius: 999px; background: linear-gradient(90deg, #1f3a5c, #3a2f5c); border: 1px solid #9fd4ff; color: #e6f6ff; font: 900 11px var(--label); }
+.week-reward { margin: 8px 0 0; padding: 10px 14px; border-radius: 14px; background: linear-gradient(90deg, #4a3a1c, #2a2440); border: 1px solid #ffd76a; display: grid; gap: 2px; }
+.week-reward b { font: 400 16px var(--cute); color: #fff3c4; } .week-reward span { font: 800 12px var(--label); color: #f1d9c4; }
+.board-row .medal { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font: 400 12px var(--cute); font-style: normal; color: #3a2400; box-shadow: inset 0 -2px 0 #0003; }
+.board-row .medal.m1 { background: radial-gradient(circle at 35% 35%, #fff6c8, #ffd76a 50%, #c9932d); }
+.board-row .medal.m2 { background: radial-gradient(circle at 35% 35%, #ffffff, #d8dde8 50%, #8f98ab); }
+.board-row .medal.m3 { background: radial-gradient(circle at 35% 35%, #ffe0c8, #e0a070 50%, #a8653a); }
+.board-row.medal1 { box-shadow: 0 0 0 2px #ffd76a, 0 0 12px #ffd76a66; } .board-row.medal2 { box-shadow: 0 0 0 2px #d8dde8; } .board-row.medal3 { box-shadow: 0 0 0 2px #e0a070; }
+.board-row .ttl.medal-t { color: #ffd76a; }
+.board-row.pl-snow { background: linear-gradient(90deg, #1f3a5c, #2b4a74 55%, #3a3f74); border-color: #e6f6ff; }
+.board-row.pl-snow::before { content: '❄   ·  ❅    ·   ❄   ·  ❅'; position: absolute; left: 0; right: 0; top: -2px; z-index: 0; color: #ffffffaa; font-size: 11px; letter-spacing: 6px; white-space: nowrap; animation: snowfall 3s linear infinite; }
+@keyframes snowfall { from { transform: translateY(-6px); } to { transform: translateY(40px); } }
+.ribbon.winter, .rar.winter { background: #3b8fd6; color: #fff; }
+.chip.winter { border-color: #9fd4ff; }
+.chip.locked { opacity: .75; } .chip .earn { font: 800 10px var(--label); color: #ffb6d3; }
+@media (prefers-reduced-motion: reduce) { .board-row.pl-snow::before, .attend-grid li.on img.emb, .attend-line img.emb { animation: none; } }
+.week-reward[hidden], .attend-line[hidden], .winter-chip[hidden] { display: none; }
