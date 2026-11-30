@@ -7,7 +7,7 @@
 
 - **게임 이름**: 뽀짝 우주 대탈출 - 귀여우면 잡혀가는 슈팅 게임 (구 이름 "네온 드리프트"는 같은 이름 게임이 있어서 바꿈)
 - **장르**: 세로형 한 손 레트로 도트 피하기 슈팅. 설정 = "외계인은 귀여운 것부터 잡아간다"
-- **현재 버전**: v0.19 · Android `versionCode 20` / `versionName 0.19.0` (19는 콘솔에 올렸다고 보고 올림)
+- **현재 버전**: v0.19.1 · Android `versionCode 21` / `versionName 0.19.1` (20은 비공개 테스트에 업로드됨)
 - **저장소**: https://github.com/niaxcroknit/ppojjak (main 브랜치)
 - **웹 버전**: https://niaxcroknit.github.io/ppojjak/ (GitHub Pages, 저장소 맨 위 `index.html` = 게임 첫 화면)
 - **개인정보처리방침(공개 주소)**: https://app.notion.com/p/4024235ad3ee80668ecfcca2cbbf8526
@@ -17,7 +17,7 @@
 
 1. **앱 ID `com.ppojjak.spaceescape`** — Play Console에 이 ID로 앱이 이미 만들어져 있음. `com.nia.*`로 바꾸자는 얘기가 한 번 나왔다가 취소됨. 다시 바꾸자고 하지 말 것.
 2. **서명 키(.jks)** — 사용자 PC에만 있음. 저장소에 올리지 않음(`.gitignore`에 `*.jks`). 업데이트는 같은 키로만.
-3. **versionCode** — 업로드할 때마다 1씩 올리기. 현재 20(19 = v0.18).
+3. **versionCode** — 업로드할 때마다 1씩 올리기. 현재 21(20 = v0.19).
 4. **레트로 이동감** — 키보드 틱당 정확히 4px, 드래그 목표 추종 틱당 최대 8px, 60Hz 고정 틱, 저해상도 캔버스 2배 확대, 관성·스무딩 없음. `game.js` 1번 섹션 상수·`stepPlayer()` 건드리지 말 것.
 5. **0 크기 캔버스 보호(`surfaceReady`)**, `DPR` 최대 2, `sync()`의 DOM 캐시.
 6. **오늘의 코스 결정성** — 진행에 영향 주는 난수는 `rnd(줄번호, 용도)`만. `Math.random()` 쓰면 코스가 사람마다 달라짐.
