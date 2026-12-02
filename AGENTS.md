@@ -7,7 +7,7 @@
 
 - **게임 이름**: 뽀짝 우주 대탈출 - 귀여우면 잡혀가는 슈팅 게임 (구 이름 "네온 드리프트"는 같은 이름 게임이 있어서 바꿈)
 - **장르**: 세로형 한 손 레트로 도트 피하기 슈팅. 설정 = "외계인은 귀여운 것부터 잡아간다"
-- **현재 버전**: v0.19.1 · Android `versionCode 21` / `versionName 0.19.1` (20은 비공개 테스트에 업로드됨)
+- **현재 버전**: v0.20 · Android `versionCode 22` / `versionName 0.20.0` (21 = v0.19.1 비공개 테스트, 22 = 12/4 금요일 업데이트용)
 - **저장소**: https://github.com/niaxcroknit/ppojjak (main 브랜치)
 - **웹 버전**: https://niaxcroknit.github.io/ppojjak/ (GitHub Pages, 저장소 맨 위 `index.html` = 게임 첫 화면)
 - **개인정보처리방침(공개 주소)**: https://app.notion.com/p/4024235ad3ee80668ecfcca2cbbf8526
@@ -17,7 +17,7 @@
 
 1. **앱 ID `com.ppojjak.spaceescape`** — Play Console에 이 ID로 앱이 이미 만들어져 있음. `com.nia.*`로 바꾸자는 얘기가 한 번 나왔다가 취소됨. 다시 바꾸자고 하지 말 것.
 2. **서명 키(.jks)** — 사용자 PC에만 있음. 저장소에 올리지 않음(`.gitignore`에 `*.jks`). 업데이트는 같은 키로만.
-3. **versionCode** — 업로드할 때마다 1씩 올리기. 현재 21(20 = v0.19).
+3. **versionCode** — 업로드할 때마다 1씩 올리기. 현재 22(21 = v0.19.1).
 4. **레트로 이동감** — 키보드 틱당 정확히 4px, 드래그 목표 추종 틱당 최대 8px, 60Hz 고정 틱, 저해상도 캔버스 2배 확대, 관성·스무딩 없음. `game.js` 1번 섹션 상수·`stepPlayer()` 건드리지 말 것.
 5. **0 크기 캔버스 보호(`surfaceReady`)**, `DPR` 최대 2, `sync()`의 DOM 캐시.
 6. **오늘의 코스 결정성** — 진행에 영향 주는 난수는 `rnd(줄번호, 용도)`만. `Math.random()` 쓰면 코스가 사람마다 달라짐.
@@ -35,10 +35,10 @@ tools/build_single.py   web/ → index.html (+icons, manifest 복사)
 tools/make_android_zip.py   "Open만 하면 되는" 독립 Android 프로젝트 zip(dist/ppojjak-android-studio.zip)
 tools/make_store_assets.py  게임 그림 코드로 아이콘·스토어 이미지·스크린샷 재생성
 tools/subset_font.py    나눔스퀘어 네오 서브셋(게임 문구에 새 한글 넣으면 재실행)
-tests/run_tests.py      Playwright 자동 검사 214개 — 수정 후 반드시 실행, 전부 통과해야 함
+tests/run_tests.py      Playwright 자동 검사 227개 — 수정 후 반드시 실행, 전부 통과해야 함
 ```
 
-작업 순서: `web/` 수정 → `python3 tools/build_single.py` → `python3 tests/run_tests.py`(214/214) → 커밋·푸시.
+작업 순서: `web/` 수정 → `python3 tools/build_single.py` → `python3 tests/run_tests.py`(227/227) → 커밋·푸시.
 사용자에게 Android 파일을 줄 때는 `python3 tools/make_android_zip.py`로 만든 zip을 줌(단단·단디 앱 때와 같은 방식: zip 풀고 `ppojjak` 폴더를 **Open**, New Project 아님).
 
 ## 4. 게임 규칙 요약 (현재)
@@ -66,6 +66,9 @@ tests/run_tests.py      Playwright 자동 검사 214개 — 수정 후 반드시
 - **겨울 이벤트(v0.19)**: `WINTER` 2026-12-01~12-31(한국 날짜, `?winter=1`로 미리 보기). 배경 도트 눈, 홈 칩, 상점 '겨울 한정': 눈사람 셔틀(★400)·눈꽃 명패(★250)·루돌프 엠블럼(★150)·칭호 '메리 뽀짝마스'(★120). 기간 끝나면 안 팔지만 산 건 계속(`shopShows`).
 - **주간 순위 보상(v0.19)**: 앱을 그 주 처음 열 때 RPC `weekly_reward`(지난주 자유 비행 순위) → 1위 ★100·2위 ★70·3위 ★50·상위10% ★30·참가 ★20, 홈 배너. 서버 `last_week_medals()`로 `daily_board` 각 줄에 `medal`(1~3) → 순위표에 금·은·동 메달 + '★ 지난주 n위'(서버가 계산하니 조작 불가).
 - **은하마다 장애물(v0.19)**: 네온(1번째) 없음 · 솜사탕=구름(해 없음, 운석을 가림) · 민트 초코=점선 예고 후 초코칩 비 사선 · 복숭아=깜빡이다 터져 씨앗 6방향 · 오로라=가로 커튼(점선 예고 1.2초 → 0.8초, 빈틈 120px) · 포도 젤리=벽에 튕기는 젤리. 보스·장면·뒤집기 중엔 안 나옴. 맞으면 운석과 같음(`hurt`). 조작감은 그대로.
+- **배경 음악(v0.20)**: 파일 없이 Web Audio로 연주하는 직접 만든 칩튠 4곡(`SONGS`: menu·flight·boss·winter). `musicWant()`가 화면 상태로 곡을 고르고 `musicTick()`(매 프레임)이 0.18초 앞까지 예약. 음소거 버튼 = 효과음+음악 같이. 일시정지·포획·죽는 중엔 멈춤, 겨울 이벤트 땐 시작·비행 곡이 겨울 곡.
+- **친구 순위(v0.20)**: 순위표 3번째 탭 '친구'. 친구 코드 = 서버가 기기 번호로 만든 6자리(`nicknames.code`, md5 앞 6자리, 닉네임 필요). RPC `my_friend_code`·`friend_lookup`·`friend_board`(이번 주 자유 비행, 최대 30명). 친구 목록은 기기에만(`friendCodes`). '코드 보내기' = 앱 공유창(카톡) / 웹은 공유·복사.
+- **테스트 주의**: 실제 날짜가 12월이면 겨울 이벤트가 켜지므로 테스트 훅이 `window.__winter`로 고정(겨울은 `?winter=1`일 때만).
 - **공유**: "카톡으로 자랑하기" → 결과 메시지 + 결과 링크(`#r1.…` 토큰). 앱에서는 결과 화면을 PixelCopy로 캡처해 사진+메시지 공유(메시지는 클립보드에도). 친구가 링크를 열면 기록 카드 + "이 기록 깨기". 링크 주소 = GitHub Pages(`SHARE_URL`).
 
 ## 5. 디자인·글꼴 (사용자 선택)

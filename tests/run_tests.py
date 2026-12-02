@@ -54,6 +54,7 @@ window.__nd = {
   hy: () => ({ masks, lives, doubleLeft, hyperLeft, hyperCharged, doll, refunds: pickups.filter((p) => p.refund).map((p) => p.type), mode }),
   setHyper: (v) => { hyperLeft = v; },
   setModel: (m) => { shipModel = m; },
+  music: () => ({ song: musicSong, want: musicWant() }),
   setLap: (n) => { planetIdx = n * 3; tripT = 0; boss = null; saga = null; rescue = null; hazards = []; hazardClock = 0.01; },
   hz: () => hazards.map((h) => h.k),
   ffHz: (n) => { const seen = new Set(); for (let i = 0; i < n; i++) { invincible = 999; obstacles = []; update(STEP); tick++; hazards.forEach((h) => seen.add(h.k)); if (mode !== 'playing') break; } return [...seen]; },
@@ -129,6 +130,7 @@ window.__nd.swirlSetup = () => { const b = beatPlan.at(0); tripT = b + 0.5; upda
 window.__nd.points = (v) => { points = v; score = v; };
 if (!/[?&]tut=1/.test(location.search)) tips.tutorial = true; // 다른 검사는 연습 비행 없이
 if (!/[?&]intro=1/.test(location.search)) tips.intro = true; // 처음 설명 화면도 기본은 건너뜀
+window.__winter = /[?&]winter=1/.test(location.search); // 실제 날짜와 상관없이 검사(겨울은 ?winter=1일 때만)
 """
 def inject(src, needle, extra):
     assert needle in src, '훅 위치를 찾지 못했습니다: ' + needle
@@ -526,8 +528,8 @@ async def main():
         for _ in range(200):
             await pg.evaluate('__nd.toPickup()'); await pg.evaluate('__nd.ff(1,false)')
             if (await pg.evaluate('__nd.tut()'))['wait'] > 0: break
-        await pg.evaluate('__nd.ff(80,false)')
-        check('아이템 먹으면 4단계(위장) + 장식 달림', (await pg.evaluate('__nd.tut()'))['step'] == 3 and (await pg.evaluate('__nd.loadout()')).get('rabbit'))
+        await pg.evaluate('__nd.ff(160,false)')
+        check('아이템 먹으면 4단계(위장) + 장식 달림', (await pg.evaluate('__nd.tut()'))['step'] == 3 and (await pg.evaluate('__nd.loadout()')).get('rabbit'), str((await pg.evaluate('__nd.tut()'), await pg.evaluate('__nd.loadout()'), await pg.evaluate('__nd.s()'))))
         check('위장 버튼이 반짝이며 안내', 'tut-pulse' in (await pg.get_attribute('#mask', 'class')))
         for _ in range(400):
             await pg.evaluate('__nd.ff(1,false)')
@@ -896,6 +898,50 @@ async def main():
         await pg.click('#shop-tab-rank'); await pg.wait_for_timeout(80)
         check('겨울 기간: 눈꽃 명패 · 루돌프 · 메리 뽀짝마스', await pg.locator('#shop-plates li').filter(has_text='눈꽃').count() == 1 and await pg.locator('#shop-embs .chip').filter(has_text='루돌프').count() == 1 and await pg.locator('#shop-titles .chip').filter(has_text='뽀짝마스').count() == 1)
         check('출석·겨울·주간 보상 에러 없음', not errs and not errs2, '; '.join((errs + errs2)[:3]))
+        await ctx.close()
+
+        print('31. 배경 음악 · 친구 순위')
+        pg, errs = await page(b, {'neon-drift-sound': '1'})
+        await pg.mouse.click(10, 10); await pg.wait_for_timeout(300)
+        m = await pg.evaluate('__nd.music()')
+        check('사운드 켜면 시작 화면 음악', m['want'] == 'menu', str(m))
+        await pg.click('#start'); await pg.wait_for_timeout(400)
+        m = await pg.evaluate('__nd.music()')
+        check('비행 중엔 비행 음악', m['want'] == 'flight' and m['song'] == 'flight', str(m))
+        await pg.evaluate('__nd.spawnFB()'); await pg.wait_for_timeout(300)
+        check('보스전엔 보스 음악', (await pg.evaluate('__nd.music()'))['song'] == 'boss')
+        await pg.click('#sound'); await pg.wait_for_timeout(300)
+        check('음소거하면 음악도 꺼짐', (await pg.evaluate('__nd.music()'))['song'] == '')
+        check('음악 에러 없음', not errs, '; '.join(errs[:3]))
+        await pg.context.close()
+        pg, errs = await page(b, {'neon-drift-sound': '1'})
+        await pg.goto(URL + '?winter=1'); await pg.mouse.click(10, 10); await pg.wait_for_timeout(300)
+        check('겨울 이벤트 기간엔 겨울 음악', (await pg.evaluate('__nd.music()'))['want'] == 'winter')
+        await pg.context.close()
+        ctx = await b.new_context(viewport={'width': 390, 'height': 844}); pg = await ctx.new_page(); errs = []; sent = []
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        async def sbf(route):
+            req = route.request; body = json.loads(req.post_data or '{}'); fn = req.url.rsplit('/', 1)[-1]; sent.append((fn, body))
+            if fn == 'my_friend_code': res = {'ok': True, 'code': 'ABC123'}
+            elif fn == 'friend_lookup': res = {'ok': True, 'nick': '친구토끼', 'code': body['p_code']} if body['p_code'] == '7DB590' else {'ok': False, 'error': 'none'}
+            elif fn == 'friend_board': res = {'ok': True, 'me': 'ABC123', 'rows': ([{'nick': '친구토끼', 'code': '7DB590', 'score': 900, 'deco': 'p=star', 'mine': False, 'medal': None}] if '7DB590' in (body.get('p_codes') or []) else []) + [{'nick': '우주토끼', 'code': 'ABC123', 'score': 500, 'deco': '', 'mine': True, 'medal': None}]}
+            else: res = {'ok': True, 'rank': None, 'total': 0, 'top': [], 'me': None}
+            await route.fulfill(status=200, content_type='application/json', body=json.dumps(res))
+        await pg.route('https://rbtodhdjwumkmlnpdmcm.supabase.co/**', sbf)
+        await pg.goto(URL); await pg.evaluate("localStorage.setItem('neon-drift-nick','우주토끼')"); await pg.reload(); await pg.wait_for_timeout(400)
+        await pg.click('#board-open'); await pg.click('#board-tab-friends'); await pg.wait_for_timeout(300)
+        check('친구 탭: 내 친구 코드 표시', (await pg.text_content('#friend-code')) == 'ABC123' and await pg.is_visible('#friend-box'))
+        await pg.fill('#friend-input', 'ffffff'); await pg.click('#friend-add'); await pg.wait_for_timeout(200)
+        check('없는 코드는 안내', '없어요' in await pg.text_content('#friend-msg'))
+        await pg.fill('#friend-input', '7db590'); await pg.click('#friend-add'); await pg.wait_for_timeout(400)
+        check('친구 추가 → 친구 순위에 같이 보임(점수순)', '친구 추가' in await pg.text_content('#friend-msg') and await pg.locator('#board-list li').count() == 2 and '친구토끼' in await pg.text_content('#board-list li:first-child'))
+        await pg.reload(); await pg.wait_for_timeout(300); await pg.click('#board-open'); await pg.click('#board-tab-friends'); await pg.wait_for_timeout(300)
+        check('친구 목록은 저장됨', await pg.locator('#board-list li').count() == 2)
+        await pg.click('#board-list .friend-del'); await pg.wait_for_timeout(300)
+        check('친구 삭제', await pg.locator('#board-list li').count() == 1)
+        await pg.click('#board-tab-free'); await pg.wait_for_timeout(200)
+        check('다른 탭으로 가면 친구 칸 숨김', not await pg.is_visible('#friend-box'))
+        check('친구 순위 에러 없음', not errs, '; '.join(errs[:3]))
         await ctx.close()
         await b.close()
 

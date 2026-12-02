@@ -688,3 +688,19 @@ h1.title-ko { letter-spacing: -1px; }
 .chip.locked { opacity: .75; } .chip .earn { font: 800 10px var(--label); color: #ffb6d3; }
 @media (prefers-reduced-motion: reduce) { .board-row.pl-snow::before, .attend-grid li.on img.emb, .attend-line img.emb { animation: none; } }
 .week-reward[hidden], .attend-line[hidden], .winter-chip[hidden] { display: none; }
+
+/* ═══ v0.20 친구 순위 ═══ */
+#board .board-tabs { grid-template-columns: 1fr 1fr 0.75fr; }
+.friend-box { display: grid; gap: 8px; margin: 0 0 10px; }
+.friend-box[hidden] { display: none; }
+.friend-me { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: linear-gradient(90deg, #2b2266, #26203f); border: 1px solid #7d5fd6; }
+.friend-me small { font: 900 12px var(--label); color: #c9b5f4; }
+.friend-me b { font: 400 24px var(--cute); color: #fff3c4; letter-spacing: 3px; }
+.friend-me button { border: 0; border-radius: 12px; padding: 9px 12px; background: #ffe58f; color: #2a1a00; font: 900 13px var(--label); cursor: pointer; }
+.friend-box .nick-box { margin: 0; } .friend-box .nick-box input { width: 0; text-transform: uppercase; letter-spacing: 2px; }
+.friend-msg { font: 800 12px var(--label); color: #ffb6d3; min-height: 1em; }
+.friend-del { position: relative; z-index: 2; margin-left: 6px; border: 0; background: #0003; color: #d8cdf2; width: 26px; height: 26px; border-radius: 50%; cursor: pointer; font-size: 12px; }
+.board-row.has-del { grid-template-columns: 40px 1fr auto auto; }
+.friend-me button { white-space: nowrap; }
+.board-row.has-del { padding-right: 8px; gap: 6px; }
+.board-row.has-del > em { font-size: 15px; }

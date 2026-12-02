@@ -160,7 +160,7 @@
   };
   // v0.19 겨울 이벤트(한국 날짜). 테스트용으로 주소 끝에 ?winter=1 을 붙이면 미리 볼 수 있음
   const WINTER = { from: '2026-12-01', to: '2026-12-31' };
-  const winterOn = () => /[?&]winter=1/.test(location.search) || (dayKey() >= WINTER.from && dayKey() <= WINTER.to);
+  const winterOn = () => (window.__winter !== undefined ? window.__winter : /[?&]winter=1/.test(location.search) || (dayKey() >= WINTER.from && dayKey() <= WINTER.to)); // __winter = 테스트용 고정값
   // 상점에 보이는 것: 한정판은 기간 중이거나 이미 가진 것만, 보상 전용(earn)은 항상 보이되 구매 불가
   const shopShows = (kind, k, it) => (it.limit ? winterOn() || !!skins[kind][k] : true);
   const DECO_TABLES = { plate: PLATES, text: TEXTS, emb: EMBLEMS, title: TITLES };
@@ -229,7 +229,7 @@
   let runDress = {}, runTrophy = {}, runFriends = {};
   let refunded14 = false, refundNote = 0;
   let perks = {}; // 영구 업그레이드
-  let stars = 0, owned = {}, skins = { paint: { basic: true }, flame: { basic: true }, model: { basic: true }, plate: { basic: true }, text: { basic: true }, emb: { none: true }, title: { none: true } }, shipPaint = 'basic', flame = 'basic', shipModel = 'basic', deco = { ...DECO_DEFAULT }, refund175 = false, attend = { last: '', n: 0, cards: 0 }, rewardWeek = ''; // 별조각 · 산 장식 · 산 색 // 구한 친구 · 도착한 가장 먼 행성 · 체포한 보스
+  let stars = 0, owned = {}, skins = { paint: { basic: true }, flame: { basic: true }, model: { basic: true }, plate: { basic: true }, text: { basic: true }, emb: { none: true }, title: { none: true } }, shipPaint = 'basic', flame = 'basic', shipModel = 'basic', deco = { ...DECO_DEFAULT }, refund175 = false, attend = { last: '', n: 0, cards: 0 }, rewardWeek = '', friendCodes = [], myCode = ''; // 별조각 · 산 장식 · 산 색 // 구한 친구 · 도착한 가장 먼 행성 · 체포한 보스
   let daily = { date: '', best: 0, done: false, streak: 0, lastDone: '' };
   // 입력
   const keys = new Set();
@@ -353,6 +353,8 @@
     refund175 = true;
     if (data.attend && typeof data.attend === 'object') attend = { last: String(data.attend.last || '').slice(0, 10), n: clamp(Math.floor(Number(data.attend.n) || 0), 0, 7), cards: Math.max(0, Math.floor(Number(data.attend.cards) || 0)) };
     if (typeof data.rewardWeek === 'string') rewardWeek = data.rewardWeek.slice(0, 10);
+    if (Array.isArray(data.friendCodes)) friendCodes = data.friendCodes.filter((c) => /^[0-9A-F]{6}$/.test(c)).slice(0, 30);
+    if (typeof data.myCode === 'string' && /^[0-9A-F]{6}$/.test(data.myCode)) myCode = data.myCode;
     if (data.perks && typeof data.perks === 'object') for (const k of Object.keys(PERKS)) if (data.perks[k] === true) perks[k] = true;
     if (PAINTS[data.paint] && skins.paint[data.paint]) shipPaint = data.paint;
     if (FLAMES[data.flame] && skins.flame[data.flame]) flame = data.flame;
@@ -368,7 +370,7 @@
     for (const k of DRESS_KEYS) if (unlocked(k) && !(k in loadout)) loadout[k] = true;
   }
   function saveProgress() {
-    store.set(KEY_PROGRESS, JSON.stringify({ found, observed, trophies, loadout, counts, gold, tips, friends, reached, arrested, stars, owned, skins, paint: shipPaint, flame, model: shipModel, deco, refund175, attend, rewardWeek, perks, trophyCount, trophyOn, refunded14 }));
+    store.set(KEY_PROGRESS, JSON.stringify({ found, observed, trophies, loadout, counts, gold, tips, friends, reached, arrested, stars, owned, skins, paint: shipPaint, flame, model: shipModel, deco, refund175, attend, rewardWeek, friendCodes, myCode, perks, trophyCount, trophyOn, refunded14 }));
   }
   const unlocked = (k) => !!owned[k]; // v0.13: 장식은 발견 후 ★별조각으로 구매
   // 황금 각인(영구): 깊은 궤도에서 3번 먹은 장식은, 다음 판부터 먹을 때마다 금빛으로 달려요.
@@ -1181,6 +1183,73 @@
       o.start(); o.stop(audio.currentTime + duration);
     } catch {}
   }
+  // ═══ v0.20 배경 음악(칩튠, 직접 만든 곡) — Web Audio로 바로 연주, 파일 없음 ═══
+  // 8분음표 한 칸씩. '-' = 쉼, 음 이름 = 새 음. 4마디(32칸) 반복.
+  const NOTEF = (n) => { if (!n || n === '-') return 0; const m = /^([A-G])(#?)(\d)$/.exec(n); const k = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 }[m[1]] + (m[2] ? 1 : 0) + (Number(m[3]) - 4) * 12; return 440 * Math.pow(2, k / 12); };
+  const SONGS = {
+    menu: { bpm: 96, lead: 'triangle', vol: 0.05,
+      mel: 'C5 - E5 - G5 - E5 - D5 - F5 - A5 - G5 - E5 - G5 - C6 - B5 - A5 - G5 - F5 - E5 - D5 - - - G4 - - -',
+      bass: 'C3 - - - G3 - - - D3 - - - G3 - - - A2 - - - E3 - - - F3 - - - G3 - - -', hat: 0 },
+    flight: { bpm: 150, lead: 'square', vol: 0.028,
+      mel: 'E5 G5 C6 G5 A5 G5 E5 D5 C5 E5 G5 E5 F5 E5 D5 C5 A4 C5 F5 C5 E5 C5 A4 C5 B4 D5 G5 D5 F5 D5 B4 G4',
+      bass: 'C3 - C3 G3 C3 - C3 G3 A2 - A2 E3 A2 - A2 E3 F2 - F2 C3 F2 - F2 C3 G2 - G2 D3 G2 - B2 D3', hat: 1, kick: 1 },
+    boss: { bpm: 168, lead: 'square', vol: 0.03,
+      mel: 'A4 A4 C5 A4 E5 A4 D5 C5 A4 A4 C5 A4 F5 E5 D5 E5 F4 F4 A4 F4 C5 F4 B4 A4 G#4 G#4 B4 G#4 E5 D5 C5 B4',
+      bass: 'A2 A2 A2 A2 A2 A2 A2 A2 A2 A2 A2 A2 A2 A2 A2 A2 F2 F2 F2 F2 F2 F2 F2 F2 E2 E2 E2 E2 E2 E2 G#2 G#2', hat: 1, kick: 2 },
+    winter: { bpm: 132, lead: 'bell', vol: 0.06,
+      mel: 'A5 - F5 G5 A5 - C6 - A#5 - A5 G5 F5 - - - G5 - E5 F5 G5 - A#5 - A5 - G5 F5 E5 - C5 -',
+      bass: 'F3 - C3 - F3 - C3 - A#2 - F3 - A#2 - F3 - C3 - G3 - C3 - G3 - C3 - G3 - C3 - E3 -', hat: 2 },
+  };
+  let musicSong = '', musicStep = 0, musicNext = 0, musicGain = null, noiseBuf = null;
+  function musicWant() {
+    if (!sound || document.hidden) return '';
+    if (['paused', 'dying', 'capture'].includes(mode)) return '';
+    if (mode === 'playing' && boss) return 'boss';
+    if (winterOn() && mode !== 'playing') return 'winter';
+    if (mode === 'playing') return winterOn() ? 'winter' : 'flight';
+    return 'menu';
+  }
+  function musicTick() {
+    const want = musicWant();
+    if (!want || !audio) { if (musicSong) { musicSong = ''; if (musicGain) { try { musicGain.gain.setTargetAtTime(0, audio.currentTime, 0.05); } catch {} musicGain = null; } } return; }
+    if (want !== musicSong) {
+      if (musicGain) { const old = musicGain; try { old.gain.setTargetAtTime(0, audio.currentTime, 0.08); setTimeout(() => { try { old.disconnect(); } catch {} }, 600); } catch {} }
+      musicGain = audio.createGain(); musicGain.gain.value = 1; musicGain.connect(audio.destination);
+      musicSong = want; musicStep = 0; musicNext = audio.currentTime + 0.05;
+    }
+    const S2 = SONGS[musicSong], step = 30 / S2.bpm, mel = S2.mel.split(' '), bass = S2.bass.split(' ');
+    while (musicNext < audio.currentTime + 0.18) {
+      const i = musicStep % 32, t0 = musicNext;
+      const f = NOTEF(mel[i]); if (f) voice(S2.lead, f, t0, step * (S2.lead === 'bell' ? 1.8 : 0.9), S2.vol);
+      const fb = NOTEF(bass[i]); if (fb) voice('triangle', fb, t0, step * 0.95, 0.07);
+      if (S2.hat && (S2.hat === 2 || i % 2 === 1)) hit(t0, S2.hat === 2 ? 0.025 : 0.018, S2.hat === 2 ? 0.05 : 0.03);
+      if (S2.kick && (i % (S2.kick === 2 ? 2 : 4) === 0)) kick(t0);
+      musicNext += step; musicStep++;
+    }
+  }
+  function voice(type, f, t0, dur, vol) {
+    try {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = type === 'bell' ? 'sine' : type; o.frequency.value = f;
+      o.connect(g); g.connect(musicGain);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+      if (type === 'bell') { const o2 = audio.createOscillator(), g2 = audio.createGain(); o2.type = 'sine'; o2.frequency.value = f * 2.01; o2.connect(g2); g2.connect(musicGain); g2.gain.setValueAtTime(vol * 0.35, t0); g2.gain.exponentialRampToValueAtTime(0.0001, t0 + dur * 0.5); o2.start(t0); o2.stop(t0 + dur); }
+    } catch {}
+  }
+  function hit(t0, vol, dur) {
+    try {
+      if (!noiseBuf) { noiseBuf = audio.createBuffer(1, audio.sampleRate * 0.2, audio.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+      const src = audio.createBufferSource(), hp = audio.createBiquadFilter(), g = audio.createGain();
+      src.buffer = noiseBuf; hp.type = 'highpass'; hp.frequency.value = 6000; src.connect(hp); hp.connect(g); g.connect(musicGain);
+      g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); src.start(t0); src.stop(t0 + dur + 0.01);
+    } catch {}
+  }
+  function kick(t0) {
+    try { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.setValueAtTime(140, t0); o.frequency.exponentialRampToValueAtTime(45, t0 + 0.12); o.connect(g); g.connect(musicGain); g.gain.setValueAtTime(0.12, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14); o.start(t0); o.stop(t0 + 0.15); } catch {}
+  }
+  function ensureAudio() { try { if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {} }
   function refreshSound() {
     $('sound').textContent = sound ? '사운드 ON' : '음소거';
     $('sound').setAttribute('aria-label', sound ? '효과음과 음악 끄기' : '효과음과 음악 켜기');
@@ -1769,7 +1838,9 @@
       boardFrom = mode; mode = 'board'; keys.clear(); dragging = false;
       $('panel').inert = true; $('pause').disabled = true; $('board').hidden = false; $('board-close').focus();
     }
-    for (const k of ['free', 'course']) { const t = $('board-tab-' + k); t.classList.toggle('on', k === boardKind); t.setAttribute('aria-selected', String(k === boardKind)); }
+    $('friend-box').hidden = boardKind !== 'friends'; $('board-nick').hidden = boardKind === 'friends';
+    if (boardKind === 'friends') { for (const k of ['free', 'course', 'friends']) { const t = $('board-tab-' + k); t.classList.toggle('on', k === boardKind); t.setAttribute('aria-selected', String(k === boardKind)); } return openFriends(); }
+    for (const k of ['free', 'course', 'friends']) { const t = $('board-tab-' + k); t.classList.toggle('on', k === boardKind); t.setAttribute('aria-selected', String(k === boardKind)); }
     $('board-rule').textContent = boardKind === 'course' ? '오늘의 코스는 모두 같은 운석 배치라 실력으로만 겨뤄요.' : '평소 판(자유 비행)의 이번 주 최고 점수끼리 겨뤄요. 꾸민 명패를 일주일 내내 자랑!';
     $('board-nick').textContent = nick ? '내 닉네임 ' + nick + ' · 바꾸기 ✎\uFE0E' : '닉네임 만들기 ✎\uFE0E';
     const want = boardKind;
@@ -1791,6 +1862,56 @@
       else if (r.me) $('board-me').textContent = '내 순위 ' + r.me.rank + '위 / ' + r.total + '명' + (r.me.gap ? ' · ' + (r.me.rank - 1) + '위까지 ' + ko(r.me.gap) + '점' : ' · 1등!');
       else $('board-me').textContent = (want === 'course' ? '오늘의 코스를 하면' : '한 판 하면') + ' 순위에 올라가요 · ' + r.total + '명 도전 중';
     } catch { if (mode === 'board') $('board-me').textContent = '순위를 불러오지 못했어요 · 인터넷 연결을 확인해 주세요'; }
+  }
+  // ═══ v0.20 친구 순위: 친구 코드(6자리)를 주고받아 이번 주 자유 비행 기록을 친구끼리만 ═══
+  async function openFriends() {
+    const list = $('board-list'); list.replaceChildren();
+    $('board-rule').textContent = '친구 코드를 서로 넣으면 이번 주 자유 비행 기록을 친구끼리만 볼 수 있어요.';
+    const a = new Date(weekKey() + 'T00:00:00Z'), b = new Date(a.getTime() + 6 * 864e5);
+    $('board-day').textContent = '이번 주 ' + (a.getUTCMonth() + 1) + '/' + a.getUTCDate() + '(월) ~ ' + (b.getUTCMonth() + 1) + '/' + b.getUTCDate() + '(일) · 친구 ' + friendCodes.length + '명';
+    $('friend-code').textContent = myCode || (nick ? '…' : '닉네임 먼저!');
+    $('board-me').textContent = '불러오는 중…';
+    if (!nick) { $('board-me').textContent = '친구 순위는 닉네임이 있어야 해요'; $('friend-code').textContent = '닉네임 먼저!'; return; }
+    try {
+      if (!myCode) { const c = await rpc('my_friend_code', { p_device: deviceId }); if (c && c.ok) { myCode = c.code; saveProgress(); } $('friend-code').textContent = myCode || '…'; }
+      const r = await rpc('friend_board', { p_device: deviceId, p_codes: friendCodes });
+      if (mode !== 'board' || boardKind !== 'friends' || !r || !r.ok) return;
+      let rank = 0, prev = null, n = 0;
+      for (const e of r.rows || []) {
+        n++; if (e.score !== prev) rank = n; prev = e.score;
+        const li = document.createElement('li');
+        li.innerHTML = '<b></b><span></span><em></em>';
+        li.children[0].textContent = e.score == null ? '·' : rank;
+        li.children[2].textContent = e.score == null ? '이번 주 아직' : ko(e.score) + '점';
+        decorateRow(li, e.nick, e.deco, !!e.mine, e.medal);
+        if (!e.mine) { const x = document.createElement('button'); x.type = 'button'; x.className = 'friend-del'; x.textContent = '✕'; x.setAttribute('aria-label', e.nick + ' 친구 삭제'); x.onclick = (ev) => { ev.stopPropagation(); friendCodes = friendCodes.filter((c) => c !== e.code); saveProgress(); toast(e.nick + ' 친구 삭제', 1.6); openFriends(); }; li.append(x); li.classList.add('has-del'); }
+        list.append(li);
+      }
+      const others = (r.rows || []).filter((e) => !e.mine).length;
+      $('board-me').textContent = others ? '친구 ' + others + '명과 이번 주 대결 중!' : '아직 친구가 없어요 · 내 코드를 보내 봐요';
+    } catch { if (mode === 'board') $('board-me').textContent = '친구 순위를 불러오지 못했어요 · 인터넷 연결을 확인해 주세요'; }
+  }
+  async function addFriend() {
+    const v = ($('friend-input').value || '').trim().toUpperCase().replace(/[^0-9A-F]/g, '');
+    const msg = $('friend-msg');
+    if (v.length !== 6) { msg.textContent = '친구 코드는 6자리예요 (숫자·A~F)'; return; }
+    if (v === myCode) { msg.textContent = '그건 내 코드예요 ㅎㅎ'; return; }
+    if (friendCodes.includes(v)) { msg.textContent = '이미 친구예요!'; return; }
+    if (friendCodes.length >= 30) { msg.textContent = '친구는 30명까지예요'; return; }
+    msg.textContent = '찾는 중…';
+    try {
+      const r = await rpc('friend_lookup', { p_code: v });
+      if (!r || !r.ok) { msg.textContent = '그런 코드가 없어요 · 친구가 닉네임을 만들었는지 확인해 봐요'; return; }
+      friendCodes.push(v); saveProgress(); $('friend-input').value = ''; msg.textContent = r.nick + ' 친구 추가!'; tone(988, 0.1);
+      openFriends();
+    } catch { msg.textContent = '인터넷 연결을 확인해 주세요'; }
+  }
+  function shareFriendCode() {
+    if (!myCode) return;
+    const text = '뽀짝 우주 대탈출 친구 코드: ' + myCode + '\n순위 → 친구 탭에서 넣어 줘! 이번 주 누가 더 멀리 가나 대결 👇\n' + SHARE_URL;
+    try { if (window.NeonAndroid && window.NeonAndroid.share) { window.NeonAndroid.share(text); return; } } catch {} // 앱: 안드로이드 공유창(카톡 등)
+    try { if (navigator.share) { navigator.share({ text }).catch(() => {}); return; } } catch {}
+    try { navigator.clipboard.writeText(text).then(() => { $('friend-msg').textContent = '복사됨! 카톡 채팅창에 붙여 넣어요'; }); } catch {}
   }
   function closeBoard() {
     if (mode !== 'board') return;
@@ -3656,6 +3777,9 @@
   $('intro-dice').onclick = () => { $('intro-nick-input').value = randomNick(); tone(700, 0.05); };
   $('intro-nick-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); closeIntro(true); } e.stopPropagation(); });
   $('board-tab-course').onclick = () => openBoard('course');
+  $('board-tab-friends').onclick = () => openBoard('friends');
+  $('friend-add').onclick = addFriend; $('friend-share').onclick = shareFriendCode;
+  $('friend-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addFriend(); } e.stopPropagation(); });
   $('nick-save').onclick = saveNick;
   $('nick-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveNick(); } e.stopPropagation(); });
   $('board-open').onclick = () => openBoard(); $('board-close').onclick = closeBoard;
@@ -3670,7 +3794,8 @@
   $('share-app').onclick = () => { try { (window.NeonAndroid.shareResult || window.NeonAndroid.share).call(window.NeonAndroid, shareText); } catch {} };
   $('challenge-close').onclick = () => { $('challenge').hidden = true; };
   $('hangar-open').onclick = openHangar; $('hangar-close').onclick = closeHangar;
-  $('sound').onclick = () => { sound = !sound; store.set(KEY_SOUND, sound ? '1' : '0'); refreshSound(); if (sound) tone(660); sync(); };
+  $('sound').onclick = () => { sound = !sound; store.set(KEY_SOUND, sound ? '1' : '0'); refreshSound(); if (sound) { ensureAudio(); tone(660); } sync(); };
+  window.addEventListener('pointerdown', () => { if (sound) ensureAudio(); }, { once: true });
   $('haptic').onclick = () => { haptic = !haptic; store.set(KEY_HAPTIC, haptic ? '1' : '0'); refreshHaptic(); buzz(30); };
 
   // 드래그는 '목표 지점'만 옮기고, 기체는 고정 속도로 그 지점을 따라갑니다. (원본 유지)
@@ -3744,6 +3869,7 @@
     last = t;
     while (acc >= STEP) { update(STEP); tick++; acc -= STEP; }
     draw(t);
+    musicTick();
     requestAnimationFrame(frame);
   }
   $('mascot').src = iconURL.rocket;
