@@ -2,8 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- 피격·아이템 획득 시 짧은 진동 (일반 권한, 사용자 확인 없음) -->
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- 하루 랭킹(오늘의 코스) 점수 제출·조회만. WebView는 Supabase 주소 말고는 모두 막습니다. -->
+    <!-- 순위 제출·조회와 하단 광고. 게임 화면(WebView)은 여전히 Supabase 주소 말고는 모두 막습니다. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 하단 배너 광고(AdMob): 연결 상태 확인, 광고 ID -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
     <application
         android:label="뽀짝 우주 대탈출"
         android:icon="@mipmap/ic_launcher"
@@ -15,6 +18,10 @@
         android:usesCleartextTraffic="false"
         android:supportsRtl="true"
         android:enableOnBackInvokedCallback="true">
+        <!-- AdMob 앱 ID (~ 가 들어간 것) -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-2486517051650098~5162455939" />
         <!-- 결과 화면 캡처 이미지를 카톡 등 다른 앱에 넘기기 위한 파일 제공자 -->
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -9,8 +9,8 @@ android {
         applicationId 'com.ppojjak.spaceescape'
         minSdk 26 // Android 8.0+ (진동 API·최신 WebView 기준)
         targetSdk 36 // Google Play: 2026-08-31부터 신규 앱·업데이트는 API 36 이상
-        versionCode 22 // 올릴 때마다 1씩 올리기 (v0.20)
-        versionName '0.20.0'
+        versionCode 23 // 올릴 때마다 1씩 올리기 (v0.21)
+        versionName '0.21.0'
     }
 
     // 게임 원본은 저장소 루트의 web/ 폴더 하나뿐입니다. 복사하지 않고 그대로 assets로 묶습니다.
@@ -21,6 +21,10 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
+    buildFeatures {
+        buildConfig true // ▶ 실행이면 테스트 광고, 출시용이면 진짜 광고를 고르기 위해 필요
+    }
+
     buildTypes {
         release { minifyEnabled false }
     }
@@ -29,4 +33,6 @@ android {
 dependencies {
     // FileProvider(결과 화면 캡처 공유)에만 사용
     implementation 'androidx.core:core:1.13.1'
+    // 하단 배너 광고(AdMob)
+    implementation 'com.google.android.gms:play-services-ads:25.5.0'
 }

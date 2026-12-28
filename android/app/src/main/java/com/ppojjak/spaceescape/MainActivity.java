@@ -20,6 +20,7 @@ import android.os.Bundle;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -31,8 +32,14 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
+
+import com.google.android.gms.ads.AdRequest;
+import com.google.android.gms.ads.AdSize;
+import com.google.android.gms.ads.AdView;
+import com.google.android.gms.ads.MobileAds;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -42,7 +49,8 @@ import java.util.Set;
 
 /**
  * 뽀짝 우주 대탈출 WebView 셸.
- * - 게임 파일은 web/ 폴더(assets)에서만 읽습니다. 외부 네트워크 요청은 모두 차단합니다.
+ * - 게임 파일은 web/ 폴더(assets)에서만 읽습니다. 게임의 외부 네트워크 요청은 순위 서버 말고 모두 차단합니다.
+ * - 화면 맨 아래에 AdMob 배너가 있습니다(게임 WebView와 분리된 칸).
  * - 화면은 edge-to-edge로 그리고, 상태바·내비게이션바·노치 영역만큼 여백을 줍니다. (targetSdk 35+ 대응)
  * - 뒤로가기는 게임에 먼저 전달합니다: 도감/꾸미기 닫기 → 플레이 중이면 일시정지 → 그 외에는 앱 종료.
  * - WebView 렌더러가 죽어도(메모리 부족 등) 앱을 끄지 않고 새 WebView로 다시 엽니다.
@@ -57,7 +65,14 @@ public class MainActivity extends Activity {
     private static final Set<String> ASSETS = new HashSet<>(Arrays.asList("index.html", "style.css", "game.js",
             "fonts/onemobilepop.woff", "fonts/nsn-eb.woff2", "fonts/nsn-hv.woff2")); // 글꼴도 앱 안에서만 읽음
 
-    private FrameLayout root;
+    /** 진짜 배너 광고 단위 ID (AdMob → 뽀짝 → 광고 단위). 출시용(release) 빌드에서만 씁니다. */
+    private static final String AD_UNIT_REAL = "ca-app-pub-2486517051650098/6882031015";
+    /** 구글 테스트 배너 ID. ▶로 실행할 때 써서, 내 광고를 내가 누르는 사고를 막습니다. */
+    private static final String AD_UNIT_TEST = "ca-app-pub-3940256099942544/9214589741";
+
+    private LinearLayout root;
+    private FrameLayout adBox;
+    private AdView adView;
     private WebView web;
     private Vibrator vibrator;
     private OnBackInvokedCallback backCallback;
@@ -68,13 +83,19 @@ public class MainActivity extends Activity {
         setupEdgeToEdge();
         vibrator = findVibrator();
 
-        root = new FrameLayout(this);
+        // 위: 게임 / 아래: 배너 광고 자리
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
+        adBox = new FrameLayout(this);
+        root.addView(adBox, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             int l, t, r, b;
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
                 l = i.left; t = i.top; r = i.right; b = i.bottom;
+                // 닉네임을 쓰느라 키보드가 올라온 동안은 광고를 숨김(실수로 누르지 않게)
+                adBox.setVisibility(insets.isVisible(WindowInsets.Type.ime()) ? View.GONE : View.VISIBLE);
             } else {
                 l = insets.getSystemWindowInsetLeft(); t = insets.getSystemWindowInsetTop();
                 r = insets.getSystemWindowInsetRight(); b = insets.getSystemWindowInsetBottom();
@@ -84,11 +105,34 @@ public class MainActivity extends Activity {
         });
         setContentView(root);
         attachWebView();
+        setupBanner();
 
         if (Build.VERSION.SDK_INT >= 33) {
             backCallback = this::handleBack;
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
         }
+    }
+
+    /** 하단 고정 배너. 광고가 늦게 떠도 게임 화면 크기가 바뀌지 않게 자리를 먼저 잡아 두고, 게임과 8dp 띄웁니다. */
+    @SuppressWarnings("deprecation")
+    private void setupBanner() {
+        AdSize size = AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(this,
+                getResources().getConfiguration().smallestScreenWidthDp);
+        int gap = Math.round(8 * getResources().getDisplayMetrics().density);
+        adBox.setPadding(0, gap, 0, 0);
+        adBox.setMinimumHeight(size.getHeightInPixels(this) + gap);
+
+        adView = new AdView(this);
+        adView.setAdUnitId(BuildConfig.DEBUG ? AD_UNIT_TEST : AD_UNIT_REAL);
+        adView.setAdSize(size);
+        adBox.addView(adView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM));
+
+        // 광고 준비는 뒤에서 하고, 끝나면 불러옵니다(게임 시작을 막지 않음)
+        new Thread(() -> MobileAds.initialize(this, status -> runOnUiThread(() -> {
+            if (adView != null) adView.loadAd(new AdRequest.Builder().build());
+        }))).start();
     }
 
     private void attachWebView() {
@@ -145,7 +189,7 @@ public class MainActivity extends Activity {
                 return new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
             }
         });
-        root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        root.addView(web, 0, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)); // 항상 광고 위 칸
         web.loadUrl(START_URL);
     }
 
@@ -276,6 +320,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        if (adView != null) adView.pause();
         if (web != null) {
             web.evaluateJavascript("window.dispatchEvent(new Event('blur'));", null); // 게임 자동 일시정지
             web.onPause();
@@ -287,12 +332,17 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (web != null) web.onResume();
+        if (adView != null) adView.resume();
     }
 
     @Override
     protected void onDestroy() {
         if (Build.VERSION.SDK_INT >= 33 && backCallback != null)
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
+        if (adView != null) {
+            adView.destroy();
+            adView = null;
+        }
         if (web != null) web.destroy();
         super.onDestroy();
     }
